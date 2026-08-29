@@ -135,6 +135,12 @@ subset needed.
 - Flags: `--reorderable-check` (short-circuit with a clear message if the file
   is single-group/non-progressive), `--device cpu|cuda`, `--model deepgaze2e`
   (future `sum`), `--dump-map path.png`, `--verbose`.
+- **No-op guard (POC finding #1):** the progressive benefit is largest when
+  salient groups sit *late* in natural scan order, and negligible when saliency
+  is ~uniform or already near the scan start. Compute a cheap *expected-benefit*
+  score (mean natural-order rank of the top-k salient groups); if below a
+  threshold, skip the rewrite and copy the input through unchanged, logging
+  "no meaningful reorder benefit." Avoids churning files for no gain.
 - Importable API mirrors the CLI: `reorder_by_saliency(in_path, out_path,
   model=...)`.
 
@@ -170,6 +176,16 @@ The design isolates the risky part so it is testable without ML.
   asserted numerically (swappable dependency).
 - **End-to-end CLI:** golden test on a committed sample `.jxl` → output decodes
   identically and has a different TOC order.
+- **Benefit metric (POC finding #1):** measure *bytes-until-salient-region-
+  sharp*, not a single fixed cutoff — the POC showed center-first and scanline
+  converge once the natural sweep reaches the subject (equal by ~55%, but 27 vs 6
+  detail at 30%). Report the byte-prefix at which the salient region's edge-detail
+  reaches, say, 90% of its final value, reordered vs original.
+- **Decoder pinning (POC finding #2):** partial-decode assertions must use
+  tolerant decoders. `jxl-oxide` (Rust, and `jxl-oxide-wasm` for any browser)
+  renders truncated input; the one-shot libjxl WASM (`@jsquash/jxl`) **throws** on
+  it. CLI partial decode needs **libjxl ≥ 0.12** (`djxl --allow_partial_files`);
+  0.5–0.7 cannot. Pin these in test fixtures/CI.
 
 ## Packaging
 
@@ -190,13 +206,56 @@ The design isolates the risky part so it is testable without ML.
 4. CLI orchestration + prechecks + golden e2e test.
 5. Polish: multi-pass ordering, container edge cases, docs.
 
-## Non-goals (v1)
+## Findings from the concept POC (2026-08-29)
+
+A throwaway POC (`.poc/`) encoded a real photo (leopard on a road, 2048²) two
+ways with `cjxl --group_order` and compared progressive loading (native `<img>`
+in flagged Chrome, and `jxl-oxide-wasm` progressive decode in any browser). It
+validated the *payoff* and the *test harness*, not the TOC-rewrite crux. Findings
+folded into this spec:
+
+1. **Benefit is position/byte-window dependent** → benefit metric + no-op guard
+   (above). 30% prefix: salient region detail 27 (reordered) vs 6 (scanline);
+   equal by ~55% once the natural sweep reaches the subject.
+2. **Decoder tooling is picky** → decoder pinning (above): `jxl-oxide` for partial
+   decode; libjxl ≥ 0.12 for `--allow_partial_files`.
+3. **Default output is the ISOBMFF container**, not a bare codestream (cjxl prints
+   "including container"). The reorderer's container demux/re-mux step [a]/[g] is
+   mandatory, and tests must cover container *and* bare inputs.
+4. **The stock cjxl center path is buggy/limited** — it fails when `-p` is combined
+   with explicit `--center_x/--center_y` (cjxl 0.12), and only takes a single
+   center point. This *reinforces* building our own TOC rewrite: direct control of
+   a full saliency ranking, bypassing cjxl. Note single-pass VarDCT already
+   reorders HF groups usefully, so multi-pass input is a bonus, not a requirement.
+5. **Native browser JXL is limited today (Aug 2026)** — see Non-goals/limitations.
+
+## Development environment
+
+Reproducible dev/test needs (Ubuntu 24.04 reference):
+
+- **Python 3** + `pip`/`venv`, **PyTorch** + **DeepGaze IIE** (ML side).
+- **Rust** via `rustup` + **`maturin`** (reorderer + PyO3 wheel).
+- **libjxl ≥ 0.12** `cjxl`/`djxl` for building progressive test fixtures and
+  partial-decode assertions — distro packages (Ubuntu 0.7) are too old; use the
+  official static build or compile. `jxl-oxide` (cargo) covers Rust-side decode.
+- Optional: `pillow-jxl-plugin` so the Python pixel-extractor can decode `.jxl`
+  without shelling out to `djxl`.
+
+Recommend a container/devcontainer pinning these so CI and local match.
+
+## Non-goals (v1) / limitations
 
 - Re-encoding non-progressive inputs to make them reorderable.
 - Salient *object segmentation* (this project does fixation/attention
   prediction, not object masks).
 - Modifying the encoder / contributing group-order back to libjxl.
 - GUI; batch orchestration beyond a simple CLI.
+- **Native browser reach is currently narrow (POC finding #5):** JXL returned to
+  Chrome 145+ (Feb 2026) but is behind `chrome://flags/#enable-jxl-image-format`
+  (jxl-rs decoder), not default-on until ~2H 2026; Safari ships it, Firefox is
+  nightly-flagged. So the progressive-saliency payoff reaches flag-enabled/Safari
+  users now, broadening through 2026. This is a deployment/roadmap caveat, not a
+  correctness issue — the tool emits standard `.jxl` either way.
 
 ## Key decisions (resolved during brainstorming)
 
