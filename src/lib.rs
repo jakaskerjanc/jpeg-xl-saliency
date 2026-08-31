@@ -1,5 +1,8 @@
 use pyo3::prelude::*;
 
+#[cfg(any(test, feature = "testutil"))]
+pub mod testutil;
+
 #[pyfunction]
 fn version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
