@@ -273,7 +273,13 @@ dependencies = [
 name = "jxl_saliency_reorder"
 version = "0.1.0"
 dependencies = [
+ "jxl-bitstream",
+ "jxl-coding",
+ "jxl-color",
+ "jxl-frame",
+ "jxl-image",
  "jxl-oxide",
+ "jxl-oxide-common",
  "pyo3",
 ]
 

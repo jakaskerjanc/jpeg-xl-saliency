@@ -1,6 +1,7 @@
 #![cfg(feature = "testutil")]
 
 use jxl_saliency_reorder::container::{from_codestream, to_codestream};
+use jxl_saliency_reorder::headers::parse;
 use jxl_saliency_reorder::testutil::{decode_rgba, load_fixture};
 
 #[test]
@@ -21,4 +22,22 @@ fn container_roundtrip_pixel_identical() {
         let b = decode_rgba(&rebuilt);
         assert_eq!(a, b, "pixel mismatch after container roundtrip: {name}");
     }
+}
+
+#[test]
+fn section_table_matches_formula() {
+    let (cs, _) = to_codestream(&load_fixture("multigroup_container.jxl"));
+    let st = parse(&cs).expect("parse");
+    let expected = 2 + st.num_dc_groups + st.num_groups * st.num_passes;
+    assert_eq!(st.num_sections, expected);
+    assert_eq!(st.sizes.len(), st.num_sections);
+    // section sizes sum + header prefix == codestream length (single frame fixture)
+    let sum: u64 = st.sizes.iter().sum();
+    assert_eq!(st.sections_byte_start as u64 + sum, cs.len() as u64);
+}
+
+#[test]
+fn single_group_is_unsupported_for_reorder() {
+    let (cs, _) = to_codestream(&load_fixture("single_group.jxl"));
+    assert!(parse(&cs).is_err()); // SingleSection
 }

@@ -10,6 +10,19 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 pyo3 = { version = "0.22", features = ["extension-module"] }
 jxl-oxide = { version = "0.11", optional = true }
+# Header/TOC-location parsing (Task 4). Pinned to the exact versions jxl-oxide
+# 0.11.4 already resolves in Cargo.lock (see src/headers.rs doc comment for
+# why each is needed): jxl-bitstream for the low-level bit reader used to
+# reach the frame header, jxl-image/jxl-frame for ImageHeader/FrameHeader
+# parsing, jxl-color for optional embedded-ICC skipping, jxl-coding for
+# decoding the TOC's entropy-coded permutation (reused, not reimplemented),
+# jxl-oxide-common for the shared `Bundle` parse trait.
+jxl-bitstream = "0.6.0"
+jxl-image = "0.12.0"
+jxl-frame = "0.12.0"
+jxl-color = "0.10.2"
+jxl-coding = "0.6.0"
+jxl-oxide-common = "0.2.0"
 
 [features]
 testutil = ["dep:jxl-oxide"]

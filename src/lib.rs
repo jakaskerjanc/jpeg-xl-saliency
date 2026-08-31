@@ -1,6 +1,8 @@
 use pyo3::prelude::*;
 
 pub mod container;
+pub mod headers;
+pub mod toc;
 
 #[cfg(feature = "testutil")]
 pub mod testutil;
