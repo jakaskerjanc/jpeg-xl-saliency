@@ -1,6 +1,6 @@
 use pyo3::prelude::*;
 
-#[cfg(any(test, feature = "testutil"))]
+#[cfg(feature = "testutil")]
 pub mod testutil;
 
 #[pyfunction]

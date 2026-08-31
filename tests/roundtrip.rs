@@ -1,3 +1,5 @@
+#![cfg(feature = "testutil")]
+
 use jxl_saliency_reorder::testutil::{decode_rgba, load_fixture};
 
 #[test]
