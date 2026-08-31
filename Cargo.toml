@@ -1,0 +1,14 @@
+[package]
+name = "jxl_saliency_reorder"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "jxl_saliency_reorder"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.22", features = ["extension-module"] }
+
+[dev-dependencies]
+jxl-oxide = "0.11"
