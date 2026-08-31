@@ -1,0 +1,16 @@
+# Rust build output
+/target/
+
+# Python build / cache artifacts
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+.mypy_cache/
+
+# Local environments and scratch
+.venv/
+.poc/
+
+# SDD workspace (subagent-driven-development scratch: ledger, briefs, reports)
+.superpowers/
