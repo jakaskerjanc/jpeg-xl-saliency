@@ -437,6 +437,12 @@ pub fn write_permutation(w: &mut BitWriter, perm: &[u32], skip: usize) {
     let n = perm.len();
     let m = n - skip;
 
+    debug_assert!(
+        perm[..skip].iter().enumerate().all(|(i, &v)| v == i as u32),
+        "write_permutation: perm[..skip] must be the identity [0, 1, ..., skip - 1] \
+         (the same precondition jxl_coding::read_permutation's caller must uphold)"
+    );
+
     // Lehmer-encode perm[skip..], shifted down by `skip` so it's a
     // permutation of 0..m. lehmer_encode's Lehmer indices are shift-
     // invariant (they depend only on relative order, not value), so this
@@ -544,6 +550,91 @@ mod tests {
                 perm.swap(i, j);
             }
             check(&perm);
+        }
+    }
+
+    /// Fix round 1: `permutation_oracle_roundtrip` above only ever exercised
+    /// `skip = 0`, even though `write_permutation` implements and documents
+    /// the general `skip > 0` case (an identity prefix `[0..skip)` excluded
+    /// from Lehmer coding). Task 7 depends on that being correct, so this
+    /// covers it against the same real, unmodified `jxl_coding::Decoder` +
+    /// `jxl_coding::read_permutation` oracle, with the matching `skip`
+    /// argument threaded through to the decoder.
+    #[test]
+    fn permutation_oracle_roundtrip_skip() {
+        use jxl_bitstream::Bitstream;
+
+        fn check_skip(perm: &[u32], skip: usize) {
+            let mut w = BitWriter::new();
+            write_permutation(&mut w, perm, skip);
+            let bytes = w.finish();
+
+            let mut bs = Bitstream::new(&bytes);
+            let mut dec = jxl_coding::Decoder::parse(&mut bs, 8).unwrap_or_else(|e| {
+                panic!(
+                    "Decoder::parse failed for perm len {} skip {skip}: {e}",
+                    perm.len()
+                )
+            });
+            let got =
+                jxl_coding::read_permutation(&mut bs, &mut dec, perm.len() as u32, skip as u32)
+                    .unwrap_or_else(|e| {
+                        panic!(
+                            "read_permutation failed for perm len {} skip {skip}: {e}",
+                            perm.len()
+                        )
+                    });
+            let got: Vec<u32> = got.into_iter().map(|x| x as u32).collect();
+            assert_eq!(
+                got,
+                perm,
+                "round-trip mismatch for perm len {} skip {skip}",
+                perm.len()
+            );
+        }
+
+        // Builds an identity prefix [0, skip) followed by a genuine
+        // (xorshift-shuffled) reordering of the tail [skip, n).
+        fn shuffled_with_identity_prefix(n: usize, skip: usize, seed: u32) -> Vec<u32> {
+            let mut perm: Vec<u32> = (0..n as u32).collect();
+            let mut state = seed;
+            let mut next_rand = move || {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                state
+            };
+            for i in ((skip + 1)..n).rev() {
+                let j = skip + (next_rand() as usize) % (i - skip + 1);
+                perm.swap(i, j);
+            }
+            perm
+        }
+
+        // skip = 1: smallest nontrivial prefix.
+        for &n in &[2usize, 8, 16, 67] {
+            check_skip(&shuffled_with_identity_prefix(n, 1, 0x1111_1111), 1);
+        }
+
+        // skip = 3: a genuinely multi-element identity prefix.
+        for &n in &[4usize, 10, 30, 67] {
+            check_skip(&shuffled_with_identity_prefix(n, 3, 0x2222_2222), 3);
+        }
+
+        // skip == len: the entire permutation is the identity prefix, so the
+        // Lehmer tail is empty (m = 0) -- the degenerate `l == 0` path in
+        // `write_uniform_histogram`/`write_token`.
+        for &n in &[1usize, 5, 67] {
+            let identity: Vec<u32> = (0..n as u32).collect();
+            check_skip(&identity, n);
+        }
+
+        // Also reverse the tail explicitly (not just xorshift-shuffled) at a
+        // couple of sizes, for a hand-checkable worst-case reordering.
+        for &(n, skip) in &[(8usize, 1usize), (10, 3), (67, 3)] {
+            let mut perm: Vec<u32> = (0..skip as u32).collect();
+            perm.extend((skip..n).rev().map(|v| v as u32));
+            check_skip(&perm, skip);
         }
     }
 }
