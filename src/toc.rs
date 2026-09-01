@@ -177,6 +177,296 @@ pub fn write_u32_toc(w: &mut BitWriter, value: u64) {
     panic!("value {value} too large for JXL TOC U32 codec");
 }
 
+/// JXL TOC permutation codec: a pure Lehmer/factorial-number-system
+/// encode/decode pair, plus a from-scratch entropy-coded bitstream writer
+/// (`write_permutation`) whose output the *already-shipped, unmodified*
+/// `jxl_coding::Decoder` + `jxl_coding::read_permutation` (the readers
+/// `src/headers.rs` reuses, per Task 4) can decode.
+///
+/// # Investigation findings (Task 6, Step 1)
+///
+/// Verified against the *installed* `jxl-coding-0.6.0` source (the exact
+/// version `jxl-oxide 0.11.4` resolves — same one `src/headers.rs` already
+/// reads with), specifically `src/{lib.rs, permutation.rs, prefix.rs}`.
+///
+/// ## Lehmer construction (`permutation.rs`)
+///
+/// `read_permutation(bitstream, decoder, size, skip)` does:
+/// ```text
+/// end = decoder.read_varint(ctx = get_context(size))     // ctx irrelevant to us, see below
+/// // require end <= size - skip
+/// lehmer[0..end], each read_varint(ctx = get_context(prev_val)); prev_val
+///     starts at 0, updates to the just-read value; each lehmer[i] must be
+///     < size - skip - i
+/// temp = (skip..size).collect()
+/// permutation = (0..skip) ++ [temp.remove(lehmer[i]) for i in 0..end] ++ temp (remaining tail)
+/// get_context(x) = add_log2_ceil(x).min(7)      // 8 possible contexts, 0..=7
+/// ```
+/// `lehmer[i]` is a *remove-from-remaining* index (an index into the
+/// shrinking `temp` list, not a raw value) — `lehmer_encode`/`lehmer_decode`
+/// below reproduce this exactly. `skip` leading natural sections are left
+/// as the identity and excluded from Lehmer coding; our TOC use
+/// (`src/headers.rs`) always calls with `skip = 0`, but `write_permutation`
+/// implements the general case since it's a parameter of the interface.
+///
+/// ## Entropy layer: `Decoder::parse(bitstream, num_dist)` (`lib.rs`)
+///
+/// In order: (a) a 1-bit LZ77 enable flag — we always emit `0` (disabled);
+/// (b) `DecoderInner::parse(bitstream, num_dist=8)`:
+///   1. `read_clusters`: 1-bit "simple dist" flag (we emit `1`), 2-bit
+///      `nbits` (we emit `0`), then 8 `nbits`-wide cluster ids — with
+///      `nbits = 0` these are *zero bits total*, so all 8 contexts
+///      (`get_context`'s range 0..=7) collapse onto a single cluster 0.
+///      This is why the varying `ctx` argument in the pseudocode above
+///      never matters to us: every context reads through the same
+///      histogram/config regardless of its value.
+///   2. `use_prefix_code = read_bool()`: we emit `1` (prefix/Huffman, not
+///      ANS — `Coder::finalize` always succeeds for prefix streams, so
+///      there's no ANS end-state to get right). `log_alphabet_size` is then
+///      fixed at `15` (no bits read for it on this branch).
+///   3. One `IntegerConfig::parse(bitstream, 15)` (1 cluster): 4-bit
+///      `split_exponent` (`add_log2_ceil(15) == 4` bits), then — only if
+///      `split_exponent != 15` — `msb_in_token`/`lsb_in_token`
+///      (`add_log2_ceil`-sized fields each). We set `split_exponent = l`,
+///      the smallest `l` with `2^l >` the largest value we'll ever emit
+///      (`m = perm.len() - skip`, since `end == m` is that largest value),
+///      and `msb_in_token = lsb_in_token = 0`. This makes `split = 2^l`
+///      exceed every value we emit, so `read_uint_prefilled` always takes
+///      its `token < split` fast path and returns the token *unchanged* —
+///      the entropy symbol *is* the value, no extra raw bits ever needed.
+///   4. One prefix histogram (cluster 0): a `count` field
+///      (`Histogram`'s `alphabet_size`) coded as a 1-bit flag then (if set)
+///      `4-bit n` + `n-bit extra`, `count = 1 + 2^n + extra`; we solve this
+///      backwards for our target `count = 2^l` (matching `split` above).
+///
+/// ## Prefix histogram format (`prefix.rs`)
+///
+/// `Histogram::parse` reads a 2-bit `hskip`; `hskip == 1` is a "simple"
+/// mode capped at 4 total symbols (too small once a permutation has more
+/// than 4 distinct Lehmer values), so we always emit `hskip = 0`
+/// (`parse_complex`). `parse_complex` first builds a *meta*-code (over an
+/// 18-symbol alphabet: code lengths 0..=15 plus RLE meta-symbols 16/17,
+/// visited in a fixed `CODE_LENGTH_ORDER`), used to decode the actual
+/// per-symbol code lengths. Its `nonzero_count == 1` special case is the
+/// second crux simplification: if, across the 18 meta-loop positions,
+/// exactly one (`CODE_LENGTH_ORDER[i] == l`) is given *any* nonzero code
+/// length (we use `4`, an arbitrary valid placeholder — the value only
+/// matters for the meta-code's own construction and is discarded once
+/// `nonzero_count == 1` collapses it), the resulting `code_length_histogram`
+/// is `Histogram::with_single_symbol(l)`: it always yields symbol `l` for
+/// **zero bits**. Since our target *is* a uniform code length `l` for every
+/// one of our `count = 2^l` real symbols, the entire per-symbol
+/// code-length-building loop becomes free: each of `count` iterations reads
+/// meta-symbol `l` (0 bits), sets that symbol's code length to `l`, and the
+/// loop's Kraft-sum accumulator (`bitacc`) reaches exactly `1 << 15` at
+/// iteration `count` (because `count == 2^l` by construction) — precisely
+/// where the real decoder's loop naturally stops, matching array bounds
+/// exactly with no under/overflow. The meta-loop bits we emit: 17 of the 18
+/// `CODE_LENGTH_ORDER` positions get "base = 0" (`00`, decodes to length
+/// `0`), and the one position equal to `l` gets "base = 4" (`01`, decodes
+/// to length `4`) — 36 fixed bits, independent of the actual data.
+///
+/// With every symbol given the *same* code length `l` (a "complete" binary
+/// code, `count * 2^-l == 1`), `Histogram::with_code_lengths` assigns
+/// symbol `s` the canonical codeword `bitrev(s, l)` (`l`-bit, bit-reversed)
+/// — derived from tracing `with_code_lengths`'s construction (natural index
+/// order via `current_bits`, then `vec_reverse_bits`) and confirmed against
+/// `jxl_bitstream::Bitstream::{peek_bits_const,consume_bits}`'s LSB-first
+/// bit order (the same convention `BitReader`/`BitWriter` already use
+/// elsewhere in this file — see the module doc). So encoding symbol
+/// `s < 2^l` is: `w.write_bits(bitrev(s, l), l)`.
+///
+/// ## Putting it together
+///
+/// `write_permutation` emits, in order: LZ77-disabled (1 bit), a simple
+/// cluster map collapsing all 8 contexts to cluster 0 (1+2 bits),
+/// prefix-code selector (1 bit), one `IntegerConfig` (split_exponent = l,
+/// msb/lsb = 0), one histogram `count` field solving to `2^l`, the 36-bit
+/// fixed meta-code-length loop, and finally the entropy-coded data itself:
+/// `end` (`= m = perm.len() - skip`) followed by `m` Lehmer varints — each a
+/// direct `l`-bit codeword, since every value involved is `< 2^l` by
+/// construction. No ANS state, no LZ77 state. This never has to match
+/// libjxl/cjxl's own bytes — only `jxl_coding::Decoder::parse` +
+/// `jxl_coding::read_permutation`'s *acceptance* of it, which
+/// `permutation_oracle_roundtrip` below verifies directly against those
+/// real, unmodified crates for sizes up to 67 (the real fixture's section
+/// count).
+///
+/// Capped at `l <= 10` (permutations up to `2^10 - 1 = 1023` elements):
+/// `prefix::Histogram`'s single-level table is only guaranteed (by
+/// `MAX_TOPLEVEL_BITS = 10` in `prefix.rs`) to hold a uniform-length code
+/// without falling back to second-level (nested) table entries, which this
+/// encoder does not implement. This crate's fixtures top out at 67
+/// sections, nowhere near the limit.
+pub fn lehmer_encode(perm: &[u32]) -> Vec<u32> {
+    let n = perm.len();
+    let mut remaining: Vec<u32> = (0..n as u32).collect();
+    let mut lehmer = Vec::with_capacity(n);
+    for &p in perm {
+        let idx = remaining
+            .iter()
+            .position(|&x| x == p)
+            .expect("lehmer_encode: perm must be a permutation of 0..perm.len()");
+        lehmer.push(idx as u32);
+        remaining.remove(idx);
+    }
+    lehmer
+}
+
+/// Inverse of [`lehmer_encode`]; matches `jxl_coding::read_permutation`'s
+/// remove-from-remaining reconstruction exactly, including its "`lehmer`
+/// shorter than `n`" case (the unconsumed tail of `remaining` is appended
+/// in order), used when a `read_permutation` caller passes `end < size -
+/// skip`.
+pub fn lehmer_decode(lehmer: &[u32], n: usize) -> Vec<u32> {
+    let mut remaining: Vec<u32> = (0..n as u32).collect();
+    let mut perm = Vec::with_capacity(n);
+    for &idx in lehmer {
+        perm.push(remaining.remove(idx as usize));
+    }
+    perm.extend(remaining);
+    perm
+}
+
+/// Mirrors the private `jxl_coding::add_log2_ceil` exactly (verified
+/// against `jxl-coding-0.6.0/src/lib.rs`).
+fn add_log2_ceil(x: u32) -> u32 {
+    if x >= 0x8000_0000 {
+        32
+    } else {
+        (x + 1).next_power_of_two().trailing_zeros()
+    }
+}
+
+/// Smallest `l` such that `2^l > x`, i.e. the number of bits needed so that
+/// `x` fits as a direct hybrid-uint token (see the module doc above).
+fn bits_needed(x: u32) -> u32 {
+    32 - x.leading_zeros()
+}
+
+/// Reverses the low `bits` bits of `x` (see "prefix histogram format"
+/// above: a uniform-length canonical prefix code assigns symbol `s` the
+/// `bits`-bit codeword `bitrev(s, bits)`).
+fn bitrev(x: u32, bits: u32) -> u32 {
+    if bits == 0 {
+        0
+    } else {
+        x.reverse_bits() >> (32 - bits)
+    }
+}
+
+/// Writes the single `IntegerConfig` this encoder ever emits:
+/// `split_exponent = l`, `msb_in_token = lsb_in_token = 0`, against a fixed
+/// `log_alphabet_size = 15` (`jxl_coding`'s prefix-code branch).
+fn write_integer_config(w: &mut BitWriter, l: u32) {
+    const LOG_ALPHABET_SIZE: u32 = 15;
+    debug_assert!(l <= LOG_ALPHABET_SIZE);
+    // split_exponent_bits = add_log2_ceil(15) = 4.
+    w.write_bits(l, 4);
+    if l != LOG_ALPHABET_SIZE {
+        let msb_bits = add_log2_ceil(l);
+        w.write_bits(0, msb_bits as usize); // msb_in_token = 0
+        let lsb_bits = add_log2_ceil(l); // add_log2_ceil(l - msb_in_token), msb_in_token = 0
+        w.write_bits(0, lsb_bits as usize); // lsb_in_token = 0
+    }
+}
+
+/// Writes the one prefix-code histogram (cluster 0) this encoder ever
+/// emits: a uniform code length `l` over `2^l` symbols. See the module doc
+/// for the meta-code trick this relies on.
+fn write_uniform_histogram(w: &mut BitWriter, l: u32) {
+    if l == 0 {
+        // alphabet_size == 1: Histogram::parse special-cases this and reads
+        // nothing further at all.
+        w.write_bits(0, 1); // counts[0]: count = 1
+        return;
+    }
+    assert!(
+        l <= 10,
+        "permutation too large for this encoder (l={l} > 10, see module doc)"
+    );
+
+    // counts[0] solves `count = 1 + 2^n + extra` for our target `2^l`.
+    w.write_bits(1, 1);
+    let target = (1u32 << l) - 1;
+    let n = 31 - target.leading_zeros(); // floor(log2(target)), target >= 1
+    let extra = target - (1 << n);
+    w.write_bits(n, 4);
+    w.write_bits(extra, n as usize);
+
+    // Histogram::parse(count = 2^l): hskip = 0 selects parse_complex.
+    w.write_bits(0, 2);
+
+    // Meta-loop: exactly one of the 18 CODE_LENGTH_ORDER positions (the one
+    // equal to `l`) gets a nonzero code length; the actual value (4) is
+    // discarded by jxl_coding once nonzero_count == 1.
+    const CODE_LENGTH_ORDER: [u32; 18] =
+        [1, 2, 3, 4, 0, 5, 17, 6, 16, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    for &idx in &CODE_LENGTH_ORDER {
+        if idx == l {
+            w.write_bits(1, 2); // base selector 1 -> literal 4
+        } else {
+            w.write_bits(0, 2); // base selector 0 -> literal 0
+        }
+    }
+}
+
+/// Writes one entropy-coded token: `value` must be `< 2^l` (guaranteed by
+/// `write_permutation`'s choice of `l`).
+fn write_token(w: &mut BitWriter, l: u32, value: u32) {
+    if l == 0 {
+        debug_assert_eq!(value, 0);
+        return;
+    }
+    debug_assert!(value < (1 << l));
+    w.write_bits(bitrev(value, l), l as usize);
+}
+
+/// Writes a full TOC permutation section: an LZ77-disabled, single-cluster,
+/// prefix-coded `jxl_coding::Decoder` configuration (see the module doc),
+/// followed by `end` (`= perm.len() - skip`) and `perm.len() - skip` Lehmer
+/// varints — always the *full* remaining permutation (`end` is never
+/// shortened to omit an already-sorted tail; simplest-correct, not
+/// smallest-output).
+///
+/// `perm` must be a permutation of `0..perm.len()` whose first `skip`
+/// entries are the identity (`perm[i] == i` for `i < skip`) — the same
+/// contract `jxl_coding::read_permutation(_, _, size, skip)` reconstructs
+/// on the read side.
+pub fn write_permutation(w: &mut BitWriter, perm: &[u32], skip: usize) {
+    let n = perm.len();
+    let m = n - skip;
+
+    // Lehmer-encode perm[skip..], shifted down by `skip` so it's a
+    // permutation of 0..m. lehmer_encode's Lehmer indices are shift-
+    // invariant (they depend only on relative order, not value), so this
+    // shift doesn't change the resulting codes; it just lets us reuse the
+    // 0-based lehmer_encode.
+    let shifted: Vec<u32> = perm[skip..].iter().map(|&v| v - skip as u32).collect();
+    let lehmer = lehmer_encode(&shifted);
+    debug_assert_eq!(lehmer.len(), m);
+
+    let l = bits_needed(m as u32);
+
+    w.write_bits(0, 1); // LZ77 disabled
+
+    // read_clusters(num_dist=8): simple dist, nbits=0 -> all 8 contexts to
+    // cluster 0.
+    w.write_bits(1, 1);
+    w.write_bits(0, 2);
+    // (nbits=0: zero bits per context, nothing more to write for the map)
+
+    w.write_bits(1, 1); // use_prefix_code = true
+
+    write_integer_config(w, l);
+    write_uniform_histogram(w, l);
+
+    write_token(w, l, m as u32); // end
+    for &lv in &lehmer {
+        write_token(w, l, lv);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,6 +480,70 @@ mod tests {
             let bytes = w.finish();
             let mut r = BitReader::new(&bytes);
             assert_eq!(read_u32_toc(&mut r).unwrap(), v, "value {v}");
+        }
+    }
+
+    #[test]
+    fn lehmer_roundtrip() {
+        let perms: &[&[u32]] = &[&[0], &[1, 0], &[2, 0, 1, 3], &[3, 2, 1, 0], &[0, 1, 2, 3, 4, 5]];
+        for p in perms {
+            let l = lehmer_encode(p);
+            assert_eq!(lehmer_decode(&l, p.len()), *p);
+        }
+    }
+
+    /// THE ORACLE TEST: `write_permutation` output must be decodable by the
+    /// real, unmodified `jxl_coding::Decoder` + `jxl_coding::read_permutation`
+    /// — the exact calls `src/headers.rs` already makes on the read side.
+    /// This is the single most important checkpoint in the whole plan: it's
+    /// what lets us claim our encoder is bit-compatible with libjxl/jxl-oxide
+    /// decoding, without ever having to match libjxl's own encoder bytes.
+    #[test]
+    fn permutation_oracle_roundtrip() {
+        use jxl_bitstream::Bitstream;
+
+        fn check(perm: &[u32]) {
+            let mut w = BitWriter::new();
+            write_permutation(&mut w, perm, 0);
+            let bytes = w.finish();
+
+            let mut bs = Bitstream::new(&bytes);
+            let mut dec = jxl_coding::Decoder::parse(&mut bs, 8).unwrap_or_else(|e| {
+                panic!("Decoder::parse failed for perm len {}: {e}", perm.len())
+            });
+            let got = jxl_coding::read_permutation(&mut bs, &mut dec, perm.len() as u32, 0)
+                .unwrap_or_else(|e| {
+                    panic!("read_permutation failed for perm len {}: {e}", perm.len())
+                });
+            let got: Vec<u32> = got.into_iter().map(|x| x as u32).collect();
+            assert_eq!(got, perm, "round-trip mismatch for perm len {}", perm.len());
+        }
+
+        // Identity and reverse across a spread of sizes, including 67 (the
+        // real `multigroup_permuted.jxl` fixture's section count).
+        for n in [1usize, 2, 3, 8, 16, 33, 64, 67] {
+            let identity: Vec<u32> = (0..n as u32).collect();
+            check(&identity);
+            let reverse: Vec<u32> = (0..n as u32).rev().collect();
+            check(&reverse);
+        }
+
+        // A handful of pseudo-random permutations (xorshift, no external
+        // `rand` dependency) at sizes matching the brief's "~8..67" range.
+        let mut state: u32 = 0x1234_5678;
+        let mut next_rand = move || {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state
+        };
+        for &n in &[8usize, 12, 30, 45, 67] {
+            let mut perm: Vec<u32> = (0..n as u32).collect();
+            for i in (1..n).rev() {
+                let j = (next_rand() as usize) % (i + 1);
+                perm.swap(i, j);
+            }
+            check(&perm);
         }
     }
 }

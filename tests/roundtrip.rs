@@ -58,3 +58,23 @@ fn animation_is_rejected_as_multi_frame() {
         other => panic!("expected Unsupported::MultiFrame, got {other:?}"),
     }
 }
+
+/// Task 6, Step 6: `multigroup_permuted.jxl` already contains a
+/// libjxl-written, entropy-coded TOC permutation. Task 4's `headers::parse`
+/// fully decodes it (via the real `jxl_coding::Decoder` +
+/// `jxl_coding::read_permutation`, reused unmodified) into
+/// `SectionTable::permutation`; this just confirms that decode succeeds and
+/// yields a genuine permutation of `0..num_sections`, i.e. that the
+/// production read path (independent of `write_permutation` above) is
+/// exercised against a real libjxl-encoded bitstream.
+#[test]
+fn reads_libjxl_written_permutation() {
+    let (cs, _) = to_codestream(&load_fixture("multigroup_permuted.jxl"));
+    let st = parse(&cs).expect("parse");
+    let perm = st.permutation.expect("permuted fixture must carry a permutation");
+    assert_eq!(perm.len(), st.num_sections);
+    // sanity: it's a valid permutation
+    let mut seen = perm.clone();
+    seen.sort();
+    assert_eq!(seen, (0..st.num_sections as u32).collect::<Vec<_>>());
+}
