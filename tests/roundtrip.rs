@@ -1,7 +1,7 @@
 #![cfg(feature = "testutil")]
 
 use jxl_saliency_reorder::container::{from_codestream, to_codestream};
-use jxl_saliency_reorder::headers::parse;
+use jxl_saliency_reorder::headers::{parse, Unsupported};
 use jxl_saliency_reorder::testutil::{decode_rgba, load_fixture};
 
 #[test]
@@ -40,4 +40,21 @@ fn section_table_matches_formula() {
 fn single_group_is_unsupported_for_reorder() {
     let (cs, _) = to_codestream(&load_fixture("single_group.jxl"));
     assert!(parse(&cs).is_err()); // SingleSection
+}
+
+/// Regression test for fix round 1: a codestream with more than one
+/// *displayed* frame (an animation) must be rejected as
+/// `Unsupported::MultiFrame`, not silently accepted with a `SectionTable`
+/// built from only the last frame. `animation.jxl` is a genuine 2-frame
+/// APNG-sourced animation (64x64, duration 100ms/frame), converted with
+/// `cjxl`; `jxlinfo` confirms two distinct "Frame:" entries with nonzero
+/// duration, i.e. two displayed keyframes with the first having
+/// `is_last == false`.
+#[test]
+fn animation_is_rejected_as_multi_frame() {
+    let (cs, _) = to_codestream(&load_fixture("animation.jxl"));
+    match parse(&cs) {
+        Err(Unsupported::MultiFrame) => {}
+        other => panic!("expected Unsupported::MultiFrame, got {other:?}"),
+    }
 }

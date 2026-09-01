@@ -13,10 +13,11 @@
 //!
 //! `jxl_oxide::JxlImage::try_init` (`jxl-oxide-0.11.4/src/lib.rs:342-389`)
 //! shows the authoritative parse order for a codestream:
-//! 1. `jxl_image::ImageHeader::parse(bitstream, ())` — signature (`0xFF 0x0A`
-//!    read as 16 bits = `0xaff`... actually the *codestream* signature bits,
-//!    not the container box signature `container::to_codestream` already
-//!    stripped), `SizeHeader`, `ImageMetadata`.
+//! 1. `jxl_image::ImageHeader::parse(bitstream, ())` — signature (the
+//!    2-byte *codestream* signature `0xFF 0x0A`, read as 16 bits and
+//!    checked against `0xaff`; this is distinct from the container box
+//!    signature, which `container::to_codestream` has already stripped by
+//!    the time `codestream` reaches us), then `SizeHeader`, `ImageMetadata`.
 //! 2. If `image_header.metadata.colour_encoding.want_icc()`, an embedded ICC
 //!    profile follows as an **entropy-coded** byte stream, consumed via
 //!    `jxl_color::icc::read_icc(&mut bitstream)` (`jxl-color-0.10.2/src/
@@ -257,18 +258,27 @@ pub fn parse(codestream: &[u8]) -> Result<SectionTable, Unsupported> {
 
     // A codestream can contain internal, non-displayed frames before the
     // final displayed one — e.g. libjxl's patch-reference frames
-    // (`frame_type: ReferenceOnly`, `is_last: false`), which our
-    // `multigroup_*` fixtures turn out to emit (a tiny e.g. 15x14
+    // (`frame_type: ReferenceOnly`, `is_last: false`, `duration: 0`), which
+    // our `multigroup_*` fixtures turn out to emit (a tiny e.g. 15x14
     // ReferenceOnly Modular frame precedes the real 2048x2048 VarDCT
     // frame, because `cjxl -e 7` found repeated texture to patch). Each
     // such frame still has its own well-formed header + TOC; we must walk
     // past it (using its own TOC's total byte size to skip its section
-    // data) to reach the frame that matters. `header.is_last` marks the one
-    // frame that is actually the final composited image, and is the only
-    // frame `SectionTable` is built from. This is *not* what
-    // `Unsupported::MultiFrame` guards: `MultiFrame` means the codestream
-    // still has trailing data *after* that terminal frame's section data
-    // (e.g. further animation frames) — checked once we've found it, below.
+    // data) to reach the frame that matters.
+    //
+    // What counts as "internal/skippable" vs. "displayed" is
+    // `FrameHeader::is_keyframe()` (`frame_type.is_normal_frame() &&
+    // (is_last || duration != 0)`), *not* `is_last` alone: an animation's
+    // non-final frame is still displayed (`duration != 0`) despite
+    // `is_last == false`. Fixed after review round 1 found `!header.is_last`
+    // alone would silently skip a non-final displayed animation frame and
+    // build the `SectionTable` from only the last one. So: skip frames that
+    // are not keyframes; the first *keyframe* we hit is either the target
+    // (if `is_last`) or proof of a second displayed frame in the
+    // codestream, i.e. `Unsupported::MultiFrame` (an animation) — see the
+    // classification below. This is different from (and additional to) the
+    // trailing-data check further down, which catches the case where a
+    // well-formed single-keyframe file is somehow followed by more bytes.
     const MAX_FRAMES: usize = 64;
     for _frame_idx in 0..MAX_FRAMES {
         let header = FrameHeader::parse(&mut bitstream, &image_header)
@@ -335,12 +345,33 @@ pub fn parse(codestream: &[u8]) -> Result<SectionTable, Unsupported> {
         let sections_byte_start = r.bit_pos() / 8;
         let total_bytes: u64 = raw_sizes.iter().sum();
 
-        if !header.is_last {
-            // Not the frame we want: skip past its section data and parse
-            // the next frame header. Rebuild the bitstream at the absolute
-            // byte offset where the next frame starts, so `bitstream`
-            // (which never itself read the section-data bytes — `r` did)
-            // ends up aligned to the next frame header.
+        // Classify the frame: `is_keyframe()` (`frame_type.is_normal_frame()
+        // && (is_last || duration != 0)`) is true for a frame that is
+        // actually *displayed* — as opposed to internal frames (patch
+        // references, LF frames, non-displayed regular frames with
+        // `duration == 0 && !is_last`) that exist only to be referenced by
+        // a later frame and are never shown on their own. Using
+        // `!header.is_last` alone here was a bug: a non-final *displayed*
+        // keyframe (an animation frame with `is_last == false` but
+        // `duration != 0`) also has `is_last == false`, so it would have
+        // been silently skipped like an internal frame, and the
+        // `SectionTable` would silently describe only the last animation
+        // frame instead of rejecting the multi-displayed-frame file.
+        if header.is_keyframe() {
+            if !header.is_last {
+                // A displayed keyframe that isn't the last frame means
+                // this codestream has more than one displayed frame
+                // (animation) — reject outright rather than silently
+                // building a `SectionTable` for only the final frame.
+                return Err(Unsupported::MultiFrame);
+            }
+            // Fall through: this is the one displayed, terminal frame.
+        } else {
+            // Internal (non-displayed) frame: skip past its section data
+            // and parse the next frame header. Rebuild the bitstream at
+            // the absolute byte offset where the next frame starts, so
+            // `bitstream` (which never itself read the section-data bytes
+            // — `r` did) ends up aligned to the next frame header.
             let next_frame_byte = sections_byte_start
                 .checked_add(total_bytes as usize)
                 .ok_or_else(|| Unsupported::ParseError("frame size overflow".to_string()))?;

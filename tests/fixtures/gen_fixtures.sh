@@ -53,5 +53,26 @@ python3 crop_ppm.py "$tmpdir/src.ppm" "$tmpdir/single.ppm" 896 896 256 256
 
 $CJXL "$tmpdir/single.ppm" single_group.jxl $common --group_order=0
 
+# --- animation fixture: two genuinely displayed frames (regression fixture
+# for Task 4 fix round 1 — an animation must be rejected as
+# Unsupported::MultiFrame, not silently reordered from only its last frame).
+# cjxl's GIF reader failed here ("Getting pixel data failed"); a
+# Pillow-written 2-frame APNG worked. Needs Pillow: `pip install pillow`.
+python3 - "$tmpdir/anim.png" << 'PYEOF'
+import sys
+from PIL import Image
+
+w, h = 64, 64
+frame1 = Image.new("RGB", (w, h), (200, 30, 30))
+frame2 = Image.new("RGB", (w, h), (30, 30, 200))
+px1, px2 = frame1.load(), frame2.load()
+for y in range(h):
+    for x in range(w):
+        px1[x, y] = ((x * 3) % 256, 30, 30)
+        px2[x, y] = (30, 30, (y * 3) % 256)
+frame1.save(sys.argv[1], save_all=True, append_images=[frame2], duration=100, loop=0)
+PYEOF
+$CJXL "$tmpdir/anim.png" animation.jxl -e 3 --lossless_jpeg=0
+
 echo "fixtures written:"
 ls -la ./*.jxl
