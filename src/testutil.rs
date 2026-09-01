@@ -61,7 +61,12 @@ pub fn decode_rgba(data: &[u8]) -> (u32, u32, Vec<u8>) {
     }
 
     // No alpha channel in source: pad to RGBA with a fully-opaque alpha byte.
+    // M4 final-review fix: `as_chunks` (clippy's suggested replacement for a
+    // const-sized `chunks_exact`) is still nightly-only as of this crate's
+    // MSRV, so keep `chunks_exact` and silence the lint locally instead of
+    // depending on an unstable API.
     let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
+    #[allow(clippy::chunks_exact_to_as_chunks)]
     for px in interleaved.chunks_exact(3) {
         rgba.extend_from_slice(px);
         rgba.push(255);

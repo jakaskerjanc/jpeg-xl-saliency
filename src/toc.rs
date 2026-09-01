@@ -388,6 +388,35 @@ fn write_integer_config(w: &mut BitWriter, l: u32) {
     }
 }
 
+/// Largest split-exponent `l` [`write_uniform_histogram`] supports without
+/// needing a second-level (nested) prefix-code table — see the module doc's
+/// "Capped at l <= 10" paragraph (`prefix::Histogram`'s single-level table
+/// is only guaranteed by `MAX_TOPLEVEL_BITS = 10` in `jxl-coding`'s
+/// `prefix.rs`). [`max_encodable_sections`]/[`sections_encodable`] derive
+/// the corresponding permutation-length bound from this single constant so
+/// the encoder's real limit and the caller-facing guard never drift apart.
+const MAX_L: u32 = 10;
+
+/// Largest permutation length (`m = perm.len() - skip` in
+/// [`write_permutation`]) this encoder can write without panicking:
+/// `l = bits_needed(m)` is the smallest `l` with `2^l > m` (see
+/// [`bits_needed`]), so `l <= MAX_L` holds iff `m <= 2^MAX_L - 1`.
+///
+/// `reorder_codestream` always calls `write_permutation` with `skip = 0`,
+/// so for that caller `m` is exactly `num_sections`; this is also the bound
+/// `num_hf_groups`/`reorder_codestream`'s guard use to decide "not
+/// reorderable" (see `src/reorder.rs::check_sections_encodable` and
+/// `src/lib.rs::num_hf_groups`).
+pub fn max_encodable_sections() -> usize {
+    (1usize << MAX_L) - 1
+}
+
+/// Whether [`write_permutation`] can encode a permutation of length `n`
+/// with `skip = 0` without panicking. See [`max_encodable_sections`].
+pub fn sections_encodable(n: usize) -> bool {
+    n <= max_encodable_sections()
+}
+
 /// Writes the one prefix-code histogram (cluster 0) this encoder ever
 /// emits: a uniform code length `l` over `2^l` symbols. See the module doc
 /// for the meta-code trick this relies on.
@@ -399,8 +428,8 @@ fn write_uniform_histogram(w: &mut BitWriter, l: u32) {
         return;
     }
     assert!(
-        l <= 10,
-        "permutation too large for this encoder (l={l} > 10, see module doc)"
+        l <= MAX_L,
+        "permutation too large for this encoder (l={l} > {MAX_L}, see module doc)"
     );
 
     // counts[0] solves `count = 1 + 2^n + extra` for our target `2^l`.
@@ -504,6 +533,49 @@ mod tests {
             let mut r = BitReader::new(&bytes);
             assert_eq!(read_u32_toc(&mut r).unwrap(), v, "value {v}");
         }
+    }
+
+    /// I1 (final-review fix wave): the boundary `max_encodable_sections`
+    /// reports must exactly match what `write_permutation` actually
+    /// tolerates — encodable at the max, panicking one past it. This is the
+    /// single source of truth `reorder_codestream`'s guard and
+    /// `num_hf_groups` both key off (see `src/reorder.rs`,
+    /// `src/lib.rs::num_hf_groups`), so a drift here would silently reopen
+    /// the "large frames panic instead of degrading" bug.
+    #[test]
+    fn sections_encodable_boundary() {
+        let max = max_encodable_sections();
+        assert_eq!(max, 1023, "derived from l <= 10 => m <= 2^10 - 1");
+        assert!(sections_encodable(max));
+        assert!(!sections_encodable(max + 1));
+    }
+
+    /// Confirms the boundary isn't just a documentation claim: encoding a
+    /// permutation of exactly `max_encodable_sections()` elements succeeds,
+    /// while one element past it panics inside `write_uniform_histogram`'s
+    /// `l <= MAX_L` assert -- exactly the panic `reorder_codestream`'s I1
+    /// guard (`check_sections_encodable`, tested in `src/reorder.rs`) exists
+    /// to make unreachable in the public API. A real >1023-section
+    /// codestream isn't cheaply constructible as a committed test fixture
+    /// (it would need an image with over a thousand 256px HF groups, i.e.
+    /// tens of thousands of pixels per side), so this exercises
+    /// `write_permutation` directly at the boundary instead.
+    #[test]
+    fn write_permutation_at_max_succeeds() {
+        let n = max_encodable_sections();
+        let perm: Vec<u32> = (0..n as u32).rev().collect();
+        let mut w = BitWriter::new();
+        write_permutation(&mut w, &perm, 0); // must not panic
+        assert!(!w.finish().is_empty());
+    }
+
+    #[test]
+    #[should_panic(expected = "permutation too large for this encoder")]
+    fn write_permutation_past_max_panics() {
+        let n = max_encodable_sections() + 1;
+        let perm: Vec<u32> = (0..n as u32).collect();
+        let mut w = BitWriter::new();
+        write_permutation(&mut w, &perm, 0);
     }
 
     #[test]

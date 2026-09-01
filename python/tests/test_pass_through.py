@@ -1,0 +1,71 @@
+"""M3 final-review fix: commit the malformed/adversarial-input pass-through
+invariant as a reproducible pytest, instead of relying only on the single
+`test_malformed_bytes_pass_through` case in `test_reorder.py`.
+
+Covers: empty input, a bare codestream signature with nothing after it, a
+truncated/garbage container box signature, a plausible-looking box header
+whose payload is junk, and deterministic random garbage of a few lengths.
+For every case: `num_hf_groups` must return >= 1 and never raise, and
+`reorder(x, [0])` must return `x` unchanged and never raise -- the "sacred
+pass-through invariant" documented in `src/lib.rs`.
+
+This also exercises the M2 final-review fix (no panic-hook-driven stderr
+backtrace on malformed input): `capfd` asserts stderr stayed clean across
+every case in one pass, so a regression there fails CI even though it
+wouldn't otherwise change either function's return value.
+"""
+
+import pytest
+from jxl_saliency import _reorder
+
+# fmt: off
+ADVERSARIAL_INPUTS = {
+    "empty": b"",
+    "bare_sig_only": b"\xff\x0a",
+    "bare_sig_plus_one_byte": b"\xff\x0a\x00",
+    "single_null_byte": b"\x00",
+    "container_sig_only": b"\x00\x00\x00\x0cJXL \x0d\x0a\x87\x0a",
+    "truncated_container_sig": b"\x00\x00\x00\x0cJX",
+    "container_sig_plus_junk_jxlc_box": (
+        b"\x00\x00\x00\x0cJXL \x0d\x0a\x87\x0a"
+        + b"\x00\x00\x00\x10jxlc" + b"\xde\xad\xbe\xef\x00\x11\x22\x33"
+    ),
+    "container_sig_plus_bad_box_size": (
+        b"\x00\x00\x00\x0cJXL \x0d\x0a\x87\x0a"
+        + b"\xff\xff\xff\xffzzzz" + b"\x01\x02\x03\x04"
+    ),
+    "random_garbage_short": bytes((i * 37 + 11) % 256 for i in range(16)),
+    "random_garbage_long": bytes((i * 131 + 7) % 256 for i in range(4096)),
+    "looks_like_bare_sig_then_garbage": b"\xff\x0a" + bytes(
+        (i * 53 + 3) % 256 for i in range(512)
+    ),
+    "container_box_size_one_no_largesize": (
+        b"\x00\x00\x00\x0cJXL \x0d\x0a\x87\x0a"
+        + b"\x00\x00\x00\x01jxlc"  # size == 1 signals a 64-bit largesize
+        # that follows, but the buffer ends right here -- truncated.
+    ),
+}
+# fmt: on
+
+
+@pytest.mark.parametrize(
+    "data", ADVERSARIAL_INPUTS.values(), ids=ADVERSARIAL_INPUTS.keys()
+)
+def test_num_hf_groups_never_raises_and_is_at_least_one(data, capfd):
+    n = _reorder.num_hf_groups(data)
+    assert isinstance(n, int)
+    assert n >= 1
+
+    captured = capfd.readouterr()
+    assert captured.err == "", f"unexpected stderr from num_hf_groups: {captured.err!r}"
+
+
+@pytest.mark.parametrize(
+    "data", ADVERSARIAL_INPUTS.values(), ids=ADVERSARIAL_INPUTS.keys()
+)
+def test_reorder_passes_malformed_input_through_unchanged(data, capfd):
+    out = _reorder.reorder(data, [0])
+    assert out == data
+
+    captured = capfd.readouterr()
+    assert captured.err == "", f"unexpected stderr from reorder: {captured.err!r}"

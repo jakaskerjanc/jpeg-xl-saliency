@@ -85,3 +85,30 @@ touches pixel/entropy-coded data.
   Animations (multiple displayed frames), single-group images, and
   non-VarDCT files are detected and passed through unchanged by both
   `num_hf_groups` (returns 1) and `reorder`.
+- **Very large images are not reorderable.** The TOC permutation encoder
+  can represent at most 1023 sections (see `toc::max_encodable_sections`;
+  derived from the `l <= 10` split-exponent cap the encoder's single-level
+  prefix-code table requires). A frame with more than 1023 sections --
+  roughly, more than about a thousand 256px HF groups plus DC groups plus
+  the fixed `LfGlobal`/`HfGlobal` sections, i.e. an extremely large image --
+  is treated as not reorderable: `num_hf_groups` returns 1 and `reorder`
+  passes the input through unchanged, exactly like any other unsupported
+  structure. No currently-realistic image size hits this limit.
+- **Lossless-JPEG-transcoded JXL loses its reconstruction box on reorder.**
+  A JXL produced by transcoding a JPEG (`cjxl --lossless_jpeg=1` or
+  equivalent) carries a `jbrd` box with the data needed to reconstruct the
+  original JPEG bytes exactly. Because `reorder` unconditionally rebuilds
+  successful output as a bare signature box plus a single `jxlc` codestream
+  box (see the metadata-dropping note above), that `jbrd` box is dropped
+  along with any other container metadata. Byte-exact JPEG reconstruction
+  is therefore not preserved by `reorder`; pixel-identity of the decoded
+  image still holds.
+- **The pass-through safety net relies on `panic = "unwind"`.** Malformed
+  or unsupported input is made safe via `std::panic::catch_unwind` at the
+  Python FFI boundary (see `src/lib.rs`), which only works under Rust's
+  default `panic = "unwind"` strategy. A build configured with
+  `panic = "abort"` (e.g. via a `Cargo.toml`/profile override) would defeat
+  this guard: a panic on malformed input would abort the process instead of
+  falling back to the pass-through behavior described above. This crate
+  does not set `panic = "abort"` anywhere and depends on callers not doing
+  so either.

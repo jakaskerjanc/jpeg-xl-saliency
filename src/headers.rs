@@ -217,6 +217,12 @@ pub enum Unsupported {
     NotVarDct,
     /// The codestream contains more than one frame.
     MultiFrame,
+    /// The frame has more sections than the TOC permutation encoder
+    /// (`toc::write_permutation`) can represent -- see
+    /// `toc::max_encodable_sections`. Added in the I1 final-review fix: very
+    /// large frames now degrade gracefully to "not reorderable" instead of
+    /// panicking inside the encoder.
+    TooManySections { num_sections: usize },
     /// Any other parse failure (message from the underlying parser).
     ParseError(String),
 }
@@ -227,6 +233,11 @@ impl std::fmt::Display for Unsupported {
             Self::SingleSection => write!(f, "frame has a single section; nothing to reorder"),
             Self::NotVarDct => write!(f, "frame is not VarDCT-encoded"),
             Self::MultiFrame => write!(f, "codestream contains more than one frame"),
+            Self::TooManySections { num_sections } => write!(
+                f,
+                "frame has {num_sections} sections, more than this encoder can \
+                 represent (see toc::max_encodable_sections)"
+            ),
             Self::ParseError(msg) => write!(f, "parse error: {msg}"),
         }
     }
