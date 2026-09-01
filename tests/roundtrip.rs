@@ -2,6 +2,7 @@
 
 use jxl_saliency_reorder::container::{from_codestream, to_codestream};
 use jxl_saliency_reorder::headers::{parse, Unsupported};
+use jxl_saliency_reorder::reorder::reorder_codestream;
 use jxl_saliency_reorder::testutil::{decode_rgba, load_fixture};
 
 #[test]
@@ -71,10 +72,32 @@ fn animation_is_rejected_as_multi_frame() {
 fn reads_libjxl_written_permutation() {
     let (cs, _) = to_codestream(&load_fixture("multigroup_permuted.jxl"));
     let st = parse(&cs).expect("parse");
-    let perm = st.permutation.expect("permuted fixture must carry a permutation");
+    let perm = st
+        .permutation
+        .expect("permuted fixture must carry a permutation");
     assert_eq!(perm.len(), st.num_sections);
     // sanity: it's a valid permutation
     let mut seen = perm.clone();
     seen.sort();
     assert_eq!(seen, (0..st.num_sections as u32).collect::<Vec<_>>());
+}
+
+/// Task 7: reassembling with the identity HF group order must decode
+/// pixel-identically to the original file. This does not by itself prove
+/// the natural->physical permutation direction is correct (identity is
+/// self-inverse) -- Task 8's arbitrary-order property test covers that.
+#[test]
+fn identity_order_is_pixel_identical() {
+    for name in ["multigroup_container.jxl", "multigroup_bare.jxl"] {
+        let (cs, w) = to_codestream(&load_fixture(name));
+        let st = parse(&cs).unwrap();
+        let identity: Vec<u32> = (0..st.num_groups as u32).collect();
+        let out_cs = reorder_codestream(&cs, &identity).unwrap();
+        let out = jxl_saliency_reorder::container::from_codestream(&out_cs, w);
+        assert_eq!(
+            decode_rgba(&load_fixture(name)),
+            decode_rgba(&out),
+            "{name}"
+        );
+    }
 }

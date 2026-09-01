@@ -134,6 +134,23 @@ impl BitWriter {
         }
     }
 
+    /// Absolute number of bits written so far.
+    pub fn bit_len(&self) -> usize {
+        self.bit_pos
+    }
+
+    /// Mirrors [`BitReader::zero_pad_to_byte`] on the write side: advances to
+    /// the next byte boundary by writing zero bits (a no-op if already
+    /// byte-aligned). Added for Task 7 (`reorder::reorder_codestream`),
+    /// which needs the TOC's trailing `ZeroPadToByte` before section data.
+    pub fn zero_pad_to_byte(&mut self) {
+        let byte_boundary = self.bit_pos.div_ceil(8) * 8;
+        let n = byte_boundary - self.bit_pos;
+        if n > 0 {
+            self.write_bits(0, n);
+        }
+    }
+
     /// Finishes the stream, zero-padding the final partial byte, and returns
     /// the underlying bytes.
     pub fn finish(self) -> Vec<u8> {

@@ -2,6 +2,7 @@ use pyo3::prelude::*;
 
 pub mod container;
 pub mod headers;
+pub mod reorder;
 pub mod toc;
 
 #[cfg(feature = "testutil")]
