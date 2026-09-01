@@ -67,14 +67,19 @@ touches pixel/entropy-coded data.
 
 ## Limitations
 
-- **Metadata is dropped on reorder.** When a permutation actually changes
-  group order, the file is rewritten as a bare signature box plus a single
-  `jxlc` codestream box. Any other boxes in the input container -- Exif,
-  XMP, thumbnail, or other ancillary metadata -- are **not** carried into
-  the output. Pixel data and the codestream itself remain byte-for-byte
+- **Metadata is dropped whenever `reorder` succeeds on a container-wrapped
+  multi-group file.** This applies to every successful reorder rewrite --
+  including an identity order that leaves the physical group layout
+  unchanged -- not only to orders that actually move groups: the output is
+  unconditionally rebuilt as a bare signature box plus a single `jxlc`
+  codestream box. Any other boxes in the input container -- Exif, XMP,
+  thumbnail, or other ancillary metadata -- are **not** carried into the
+  output. Pixel data and the codestream itself remain byte-for-byte
   losslessly reconstructible; only non-pixel container metadata is lost.
-  Carrying metadata boxes through the rewrite is a possible future
-  enhancement, not implemented here.
+  Inputs that `reorder` passes through unchanged (unsupported, single-group,
+  animation, or malformed) retain their original bytes -- and therefore
+  their metadata -- verbatim. Carrying metadata boxes through the rewrite
+  path is a possible future enhancement, not implemented here.
 - **Only some files are reorderable.** Reordering requires a single-image
   (non-animated), VarDCT-coded JXL with more than one 256px HF group.
   Animations (multiple displayed frames), single-group images, and
