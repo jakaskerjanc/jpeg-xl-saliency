@@ -101,3 +101,57 @@ fn identity_order_is_pixel_identical() {
         );
     }
 }
+
+fn shuffled(n: usize, seed: u64) -> Vec<u32> {
+    // deterministic LCG shuffle
+    let mut v: Vec<u32> = (0..n as u32).collect();
+    let mut s = seed;
+    for i in (1..n).rev() {
+        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        let j = (s >> 33) as usize % (i + 1);
+        v.swap(i, j);
+    }
+    v
+}
+
+/// Task 8 (acceptance test for the whole crux): reassembling with an
+/// *arbitrary* HF group order -- over both natural-order and
+/// already-permuted-input fixtures -- must decode pixel-identically to the
+/// original. Unlike `identity_order_is_pixel_identical`, non-identity
+/// orders actually exercise the natural->physical permutation direction
+/// (identity is self-inverse and can't catch a flipped direction), and
+/// `multigroup_permuted.jxl` exercises the already-permuted-input blob
+/// lookup added in Task 8.
+#[test]
+fn lossless_invariant_arbitrary_orders() {
+    for name in [
+        "multigroup_container.jxl",
+        "multigroup_bare.jxl",
+        "multigroup_permuted.jxl",
+    ] {
+        let (cs, w) = to_codestream(&load_fixture(name));
+        let st = parse(&cs).unwrap();
+        let reference = decode_rgba(&load_fixture(name));
+        for seed in 0..8u64 {
+            let order = shuffled(st.num_groups, seed);
+            let out_cs = reorder_codestream(&cs, &order).unwrap();
+            let out = jxl_saliency_reorder::container::from_codestream(&out_cs, w);
+            assert_eq!(reference, decode_rgba(&out), "{name} seed {seed}");
+        }
+    }
+}
+
+/// Structural check that reordering actually changes the byte layout (e.g.
+/// rotating the last group to the front) rather than the property test
+/// above passing vacuously because `reorder_codestream` degenerated to a
+/// no-op.
+#[test]
+fn order_effect_moves_bytes_earlier() {
+    let (cs, _) = to_codestream(&load_fixture("multigroup_container.jxl"));
+    let st = parse(&cs).unwrap();
+    let mut order: Vec<u32> = (0..st.num_groups as u32).collect();
+    order.rotate_right(1); // put the last group first
+    let ident = reorder_codestream(&cs, &(0..st.num_groups as u32).collect::<Vec<_>>()).unwrap();
+    let moved = reorder_codestream(&cs, &order).unwrap();
+    assert_ne!(ident, moved, "reordering must change the byte layout");
+}

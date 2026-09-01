@@ -29,13 +29,28 @@
 //!    is natural-order, a prefix-sum over those sizes for each blob's
 //!    original byte offset.
 //!
-//! # Scope (Task 7)
+//! # Already-permuted input (Task 8)
 //!
-//! Only **natural-order inputs** (`SectionTable::permutation == None`) are
-//! handled. An already-permuted input is rejected with
-//! `Unsupported::ParseError` -- Task 8 adds support for that plus the
-//! arbitrary-order round-trip property test that would actually catch a
-//! flipped permutation direction (identity is self-inverse, so it can't).
+//! `SectionTable::sizes` is always in **natural** order (`headers::parse`
+//! already de-permutes it). But when the *input* codestream's own TOC was
+//! permuted (`SectionTable::permutation = Some(p_in)`, `p_in[nat]` =
+//! physical slot holding natural section `nat`'s bytes -- see `headers.rs`),
+//! the section *blobs* are laid out in the file in that physical order, not
+//! natural order, so we can't locate a natural section's input bytes with a
+//! plain prefix sum over `sizes` the way natural input allows.
+//!
+//! To locate natural section `nat`'s input bytes in general: its physical
+//! slot is `p_in[nat]`; the physical-order size list is
+//! `sizes_physical_in[phys] = sizes[inv_p_in[phys]]` (where `inv_p_in` is
+//! `p_in`'s inverse, physical->natural); prefix-summing
+//! `sizes_physical_in` gives each physical slot's byte offset. Natural
+//! input is the special case `p_in = identity` (so `inv_p_in = identity`
+//! and `sizes_physical_in = sizes`), which collapses to the old plain
+//! prefix sum. `build_natural_lookup` below implements the general form.
+//!
+//! The *output* layout (`physical_to_natural` / `P` below) is entirely
+//! independent of the input's permutation -- we always write a fresh TOC
+//! describing our own new physical order.
 
 use crate::headers::{self, Unsupported};
 use crate::toc::{self, BitReader, BitWriter};
@@ -50,20 +65,6 @@ pub fn reorder_codestream(
     hf_group_order: &[u32],
 ) -> Result<Vec<u8>, Unsupported> {
     let st = headers::parse(codestream)?;
-
-    // Already-permuted-input handling is deferred to Task 8 (see module
-    // doc): the caller's `hf_group_order` describes a physical order over
-    // natural HF-section indices, and this implementation's blob-offset
-    // math assumes the *input* codestream's blobs sit at natural-order
-    // offsets (a simple prefix sum over `st.sizes`), which only holds when
-    // `st.permutation` is `None`.
-    if st.permutation.is_some() {
-        return Err(Unsupported::ParseError(
-            "reorder_codestream: already-permuted input codestreams are not yet supported \
-             (deferred to Task 8)"
-                .to_string(),
-        ));
-    }
 
     if hf_group_order.len() != st.num_groups {
         return Err(Unsupported::ParseError(format!(
@@ -143,26 +144,13 @@ pub fn reorder_codestream(
 
     let mut out = w.finish();
 
-    // Natural-order byte offsets of each section's blob in the *original*
-    // (natural-order, since `st.permutation.is_none()`) codestream, via a
-    // prefix sum over `st.sizes`.
-    let mut nat_offsets = Vec::with_capacity(num_sections);
-    let mut acc = st.sections_byte_start;
-    for &sz in &st.sizes {
-        nat_offsets.push(acc);
-        acc = acc
-            .checked_add(sz as usize)
-            .ok_or_else(|| Unsupported::ParseError("section size overflow".to_string()))?;
-    }
-    if acc != codestream.len() {
-        return Err(Unsupported::ParseError(
-            "section sizes do not account for the whole codestream".to_string(),
-        ));
-    }
+    // natural_index -> (offset, len) of that section's blob bytes in the
+    // *input* codestream, handling both natural-order and already-permuted
+    // input (see module doc).
+    let nat_lookup = build_natural_lookup(&st, codestream)?;
 
     for &nat in &physical_to_natural {
-        let start = nat_offsets[nat];
-        let len = st.sizes[nat] as usize;
+        let (start, len) = nat_lookup[nat];
         let end = start
             .checked_add(len)
             .ok_or_else(|| Unsupported::ParseError("section blob overflow".to_string()))?;
@@ -173,6 +161,74 @@ pub fn reorder_codestream(
     }
 
     Ok(out)
+}
+
+/// Builds a `natural_index -> (byte_offset, byte_len)` lookup for each
+/// section's blob bytes in `codestream`, working for both a natural-order
+/// input (`st.permutation == None`) and an already-permuted input
+/// (`st.permutation == Some(p_in)`) -- see the module doc for the math.
+fn build_natural_lookup(
+    st: &headers::SectionTable,
+    codestream: &[u8],
+) -> Result<Vec<(usize, usize)>, Unsupported> {
+    let num_sections = st.num_sections;
+
+    // p_in[nat] = physical slot holding natural section `nat`'s bytes in
+    // the input. Natural input is the identity permutation.
+    let identity_p_in: Vec<u32>;
+    let p_in: &[u32] = match &st.permutation {
+        Some(p) => p,
+        None => {
+            identity_p_in = (0..num_sections as u32).collect();
+            &identity_p_in
+        }
+    };
+    if p_in.len() != num_sections {
+        return Err(Unsupported::ParseError(
+            "internal error: input permutation length mismatch".to_string(),
+        ));
+    }
+
+    // inv_p_in[phys] = nat: p_in's inverse (physical -> natural).
+    let mut inv_p_in = vec![u32::MAX; num_sections];
+    for (nat, &phys) in p_in.iter().enumerate() {
+        let phys = phys as usize;
+        if phys >= num_sections || inv_p_in[phys] != u32::MAX {
+            return Err(Unsupported::ParseError(
+                "internal error: input permutation is not a valid permutation".to_string(),
+            ));
+        }
+        inv_p_in[phys] = nat as u32;
+    }
+
+    // sizes_physical_in[phys] = the input codestream's raw (physical-order)
+    // section-size list -- i.e. what headers::parse read directly off the
+    // wire before de-permuting it into `st.sizes`.
+    let sizes_physical_in: Vec<u64> = (0..num_sections)
+        .map(|phys| st.sizes[inv_p_in[phys] as usize])
+        .collect();
+
+    // Prefix-sum to get each physical slot's byte offset in `codestream`.
+    let mut phys_offsets = Vec::with_capacity(num_sections);
+    let mut acc = st.sections_byte_start;
+    for &sz in &sizes_physical_in {
+        phys_offsets.push(acc);
+        acc = acc
+            .checked_add(sz as usize)
+            .ok_or_else(|| Unsupported::ParseError("section size overflow".to_string()))?;
+    }
+    if acc != codestream.len() {
+        return Err(Unsupported::ParseError(
+            "section sizes do not account for the whole codestream".to_string(),
+        ));
+    }
+
+    Ok((0..num_sections)
+        .map(|nat| {
+            let phys = p_in[nat] as usize;
+            (phys_offsets[phys], st.sizes[nat] as usize)
+        })
+        .collect())
 }
 
 /// Copies the first `n_bits` bits of `codestream` verbatim into `w`, using
