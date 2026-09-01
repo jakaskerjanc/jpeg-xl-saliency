@@ -101,6 +101,46 @@ impl<'a> BitReader<'a> {
     }
 }
 
+/// LSB-first bit writer, the exact inverse of [`BitReader`]: bit `i` written
+/// (0-indexed from the start of the output) lands at
+/// `(out[i / 8] >> (i % 8)) & 1`, matching the JPEG XL bitstream convention.
+#[derive(Default)]
+pub struct BitWriter {
+    bytes: Vec<u8>,
+    bit_pos: usize,
+}
+
+impl BitWriter {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn write_bit(&mut self, bit: u32) {
+        let byte_idx = self.bit_pos / 8;
+        let bit_idx = self.bit_pos % 8;
+        if byte_idx == self.bytes.len() {
+            self.bytes.push(0);
+        }
+        self.bytes[byte_idx] |= ((bit & 1) as u8) << bit_idx;
+        self.bit_pos += 1;
+    }
+
+    /// Writes the low `n` bits of `value` (`n <= 32`), LSB first, matching
+    /// [`BitReader::read_bits`].
+    pub fn write_bits(&mut self, value: u32, n: usize) {
+        debug_assert!(n <= 32);
+        for i in 0..n {
+            self.write_bit((value >> i) & 1);
+        }
+    }
+
+    /// Finishes the stream, zero-padding the final partial byte, and returns
+    /// the underlying bytes.
+    pub fn finish(self) -> Vec<u8> {
+        self.bytes
+    }
+}
+
 /// Reads one JXL TOC `U32` size entry: a 2-bit selector followed by a
 /// `{10,14,22,30}`-bit payload, added to bases `{0,1024,17408,4211712}`
 /// respectively (per the JPEG XL specification's `U32` coding used for TOC
@@ -113,4 +153,43 @@ pub fn read_u32_toc(r: &mut BitReader) -> Result<u64> {
     let sel = r.read_bits(2)? as usize;
     let payload = r.read_bits(WIDTHS[sel])? as u64;
     Ok(BASES[sel] + payload)
+}
+
+/// Writes one JXL TOC `U32` size entry: picks the smallest selector `s`
+/// whose `[BASES[s], BASES[s] + 2^WIDTHS[s] - 1]` range covers `value`,
+/// then writes the 2-bit selector followed by the `WIDTHS[s]`-bit payload
+/// `value - BASES[s]`. Mirrors [`read_u32_toc`]'s bases/widths exactly.
+///
+/// # Panics
+/// Panics if `value` exceeds the largest representable value
+/// (`4211712 + 2^30 - 1`).
+pub fn write_u32_toc(w: &mut BitWriter, value: u64) {
+    const BASES: [u64; 4] = [0, 1024, 17408, 4211712];
+    const WIDTHS: [usize; 4] = [10, 14, 22, 30];
+    for sel in 0..4 {
+        let max = BASES[sel] + (1u64 << WIDTHS[sel]) - 1;
+        if value <= max {
+            w.write_bits(sel as u32, 2);
+            w.write_bits((value - BASES[sel]) as u32, WIDTHS[sel]);
+            return;
+        }
+    }
+    panic!("value {value} too large for JXL TOC U32 codec");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn u32_toc_roundtrip() {
+        for v in [
+            0u64, 1, 1023, 1024, 5000, 17407, 17408, 100000, 4211711, 4211712, 9_999_999,
+        ] {
+            let mut w = BitWriter::new();
+            write_u32_toc(&mut w, v);
+            let bytes = w.finish();
+            let mut r = BitReader::new(&bytes);
+            assert_eq!(read_u32_toc(&mut r).unwrap(), v, "value {v}");
+        }
+    }
 }
