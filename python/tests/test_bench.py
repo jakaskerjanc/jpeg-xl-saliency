@@ -13,6 +13,13 @@ def test_edge_energy_detects_an_edge():
     g = np.zeros((10, 10)); g[:, 5:] = 1.0
     assert bench.edge_energy(g) > 0.0
 
+def test_decode_partial_missing_binary_returns_none():
+    assert bench._decode_partial(b"whatever", djxl="definitely_not_a_real_binary_xyz") is None
+
+def test_bytes_until_sharp_missing_binary_raises_runtime_error():
+    with pytest.raises(RuntimeError, match="djxl"):
+        bench.bytes_until_sharp(b"x", (0, 0, 1, 1), djxl="definitely_not_a_real_binary_xyz")
+
 @pytest.mark.skipif(shutil.which("djxl") is None, reason="needs libjxl >=0.12 djxl")
 def test_reorder_reaches_sharp_no_later_than_original(tmp_path):
     import numpy as np

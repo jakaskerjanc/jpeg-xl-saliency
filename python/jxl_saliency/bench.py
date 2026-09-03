@@ -20,8 +20,11 @@ def _decode_partial(data: bytes, djxl: str | None = None) -> np.ndarray | None:
     with tempfile.TemporaryDirectory() as td:
         i, o = Path(td) / "p.jxl", Path(td) / "p.png"
         i.write_bytes(data)
-        r = subprocess.run([djxl, "--allow_partial_files", str(i), str(o)],
-                           capture_output=True)
+        try:
+            r = subprocess.run([djxl, "--allow_partial_files", str(i), str(o)],
+                               capture_output=True)
+        except (FileNotFoundError, OSError):
+            return None
         if r.returncode != 0 or not o.exists():
             return None
         return np.asarray(Image.open(o).convert("L"), dtype=np.float64)
