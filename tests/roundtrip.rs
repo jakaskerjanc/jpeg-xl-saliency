@@ -155,3 +155,41 @@ fn order_effect_moves_bytes_earlier() {
     let moved = reorder_codestream(&cs, &order).unwrap();
     assert_ne!(ident, moved, "reordering must change the byte layout");
 }
+
+/// Regression test for the missing-`ftyp` container bug: reordered container
+/// output must be decodable by a real libjxl `djxl`, not just the tolerant
+/// jxl-oxide oracle. Gated on `djxl` being locatable (env `DJXL`, PATH, or the
+/// in-repo `.poc/tools/tools/djxl`).
+#[test]
+fn container_output_decodes_with_libjxl_djxl() {
+    let djxl = std::env::var("DJXL")
+        .ok()
+        .filter(|p| std::path::Path::new(p).exists())
+        .or_else(|| {
+            let repo = concat!(env!("CARGO_MANIFEST_DIR"), "/.poc/tools/tools/djxl");
+            std::path::Path::new(repo).exists().then(|| repo.to_string())
+        });
+    let Some(djxl) = djxl else {
+        eprintln!("skipping: djxl not found (set DJXL=/path/to/djxl)");
+        return;
+    };
+    let (cs, w) = to_codestream(&load_fixture("multigroup_container.jxl"));
+    let st = parse(&cs).unwrap();
+    let identity: Vec<u32> = (0..st.num_groups as u32).collect();
+    let out_cs = reorder_codestream(&cs, &identity).unwrap();
+    let out = from_codestream(&out_cs, w);
+    let dir = std::env::temp_dir();
+    let inp = dir.join("ftyp_regression_in.jxl");
+    let outp = dir.join("ftyp_regression_out.ppm");
+    std::fs::write(&inp, &out).unwrap();
+    let status = std::process::Command::new(&djxl)
+        .arg(&inp)
+        .arg(&outp)
+        .output()
+        .expect("run djxl");
+    assert!(
+        status.status.success(),
+        "djxl refused reordered container output (missing ftyp box?):\n{}",
+        String::from_utf8_lossy(&status.stderr)
+    );
+}
