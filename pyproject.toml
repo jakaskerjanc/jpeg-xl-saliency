@@ -12,6 +12,9 @@ dependencies = ["numpy>=1.23", "pillow>=10"]
 deepgaze = ["torch>=2.1", "deepgaze-pytorch @ git+https://github.com/matthias-k/DeepGaze.git"]
 jxl = ["pillow-jxl-plugin>=1.3"]
 
+[project.scripts]
+jxl-saliency = "jxl_saliency.cli:main"
+
 [tool.maturin]
 python-source = "python"
 module-name = "jxl_saliency._reorder"
