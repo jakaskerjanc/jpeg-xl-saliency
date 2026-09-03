@@ -4,7 +4,7 @@ import argparse
 import sys
 
 from ._reorder import num_hf_groups
-from .orchestrator import Status, reorder_by_saliency
+from .orchestrator import Status, UnsupportedGroupSize, reorder_by_saliency
 from .saliency import SaliencyModel
 
 
@@ -49,10 +49,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     model = _make_model(args.model, args.device)
-    res = reorder_by_saliency(
-        args.input, args.output, model=model, device=args.device,
-        dump_map=args.dump_map, min_benefit=args.min_benefit, verbose=args.verbose,
-    )
+    try:
+        res = reorder_by_saliency(
+            args.input, args.output, model=model, device=args.device,
+            dump_map=args.dump_map, min_benefit=args.min_benefit, verbose=args.verbose,
+        )
+    except UnsupportedGroupSize as e:
+        print(f"{args.input}: {e}", file=sys.stderr)
+        return 1
     if res.status is Status.NOT_REORDERABLE:
         print(f"{args.input}: not reorderable (single group / non-progressive)", file=sys.stderr)
         return 1

@@ -1,7 +1,7 @@
 from pathlib import Path
 import numpy as np
 import pytest
-from jxl_saliency.orchestrator import reorder_by_saliency, Status
+from jxl_saliency.orchestrator import reorder_by_saliency, Status, UnsupportedGroupSize
 
 FIX = Path(__file__).parents[2] / "tests" / "fixtures"
 
@@ -34,3 +34,24 @@ def test_single_group_not_reorderable(tmp_path):
     out = tmp_path / "out.jxl"
     res = reorder_by_saliency(src, out, model=HotCornerModel())
     assert res.status is Status.NOT_REORDERABLE
+
+def test_single_group_dump_map_still_works(tmp_path):
+    src = FIX / "single_group.jxl"
+    out = tmp_path / "out.jxl"
+    dump = tmp_path / "map.png"
+    res = reorder_by_saliency(src, out, model=HotCornerModel(), dump_map=dump)
+    assert res.status is Status.NOT_REORDERABLE
+    assert dump.exists()
+    assert dump.stat().st_size > 0
+    from PIL import Image
+    img = Image.open(dump)
+    img.verify()
+
+def test_unsupported_group_size_mismatch_raises(tmp_path):
+    src = FIX / "multigroup_container.jxl"
+    out = tmp_path / "out.jxl"
+    with pytest.raises(UnsupportedGroupSize) as excinfo:
+        reorder_by_saliency(src, out, model=HotCornerModel(), group_size=512)
+    msg = str(excinfo.value)
+    assert "64" in msg
+    assert "16" in msg

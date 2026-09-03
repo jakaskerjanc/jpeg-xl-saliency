@@ -45,7 +45,7 @@ def reorder_by_saliency(in_path, out_path, *, model: SaliencyModel | None = None
     in_path, out_path = Path(in_path), Path(out_path)
     data = in_path.read_bytes()
     n = num_hf_groups(data)
-    if n <= 1:
+    if n <= 1 and dump_map is None:
         return ReorderResult(Status.NOT_REORDERABLE, n, 0.0)
 
     rgb, w, h = load_rgb(in_path)
@@ -55,6 +55,8 @@ def reorder_by_saliency(in_path, out_path, *, model: SaliencyModel | None = None
     heatmap = model.predict(rgb)
     if dump_map is not None:
         _dump_heatmap(heatmap, dump_map)
+    if n <= 1:
+        return ReorderResult(Status.NOT_REORDERABLE, n, 0.0)
 
     cols, rows = math.ceil(w / group_size), math.ceil(h / group_size)
     if cols * rows != n:

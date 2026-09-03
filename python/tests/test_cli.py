@@ -1,6 +1,7 @@
 from pathlib import Path
 import numpy as np
 import jxl_saliency.cli as cli
+from jxl_saliency.orchestrator import UnsupportedGroupSize
 
 FIX = Path(__file__).parents[2] / "tests" / "fixtures"
 
@@ -30,3 +31,15 @@ def test_golden_e2e_reorders(tmp_path, monkeypatch):
     assert rc == 0
     assert out.exists()
     assert out.read_bytes() != (FIX / "multigroup_container.jxl").read_bytes()
+
+def test_unsupported_group_size_reported_cleanly(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_make_model", lambda name, device: HotCornerModel())
+
+    def _boom(*args, **kwargs):
+        raise UnsupportedGroupSize("boom")
+
+    monkeypatch.setattr(cli, "reorder_by_saliency", _boom)
+    out = tmp_path / "out.jxl"
+    rc = cli.main([str(FIX / "multigroup_container.jxl"), str(out)])
+    assert rc == 1
+    assert "boom" in capsys.readouterr().err
