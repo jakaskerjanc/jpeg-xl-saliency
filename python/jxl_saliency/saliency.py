@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+import math
+from typing import Protocol, Sequence
+
+import numpy as np
+
+
+class SaliencyModel(Protocol):
+    """Swappable saliency predictor. Returns a 2-D heatmap (any resolution)."""
+    def predict(self, rgb: np.ndarray) -> np.ndarray: ...
+
+
+def _resize_nn(hm: np.ndarray, out_h: int, out_w: int) -> np.ndarray:
+    if hm.shape == (out_h, out_w):
+        return hm
+    ys = np.minimum((np.arange(out_h) * hm.shape[0] // out_h), hm.shape[0] - 1)
+    xs = np.minimum((np.arange(out_w) * hm.shape[1] // out_w), hm.shape[1] - 1)
+    return hm[ys][:, xs]
+
+
+def rank_groups(heatmap: np.ndarray, width: int, height: int,
+                group_size: int = 256) -> list[int]:
+    hm = np.asarray(heatmap, dtype=np.float64)
+    if hm.ndim != 2:
+        raise ValueError("heatmap must be 2-D (H, W)")
+    full = _resize_nn(hm, height, width)
+    cols = math.ceil(width / group_size)
+    rows = math.ceil(height / group_size)
+    means = np.empty(rows * cols, dtype=np.float64)
+    for gy in range(rows):
+        y0, y1 = gy * group_size, min((gy + 1) * group_size, height)
+        for gx in range(cols):
+            x0, x1 = gx * group_size, min((gx + 1) * group_size, width)
+            means[gy * cols + gx] = full[y0:y1, x0:x1].mean()
+    # Stable descending sort: highest saliency first, ties keep raster order.
+    order = np.argsort(-means, kind="stable")
+    return [int(i) for i in order]
