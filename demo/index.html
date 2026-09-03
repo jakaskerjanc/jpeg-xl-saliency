@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>JXL saliency reorder — progressive comparison</title>
+<style>
+  body { font-family: system-ui; margin: 2rem; }
+  .row { display: flex; gap: 2rem; }
+  figure { margin: 0; }
+  img { width: 384px; image-rendering: pixelated; border: 1px solid #ccc; }
+</style>
+<h1>Progressive load: original vs saliency-reordered</h1>
+<label>prefix: <input id="s" type="range" min="1" max="12" value="1"></label>
+<span id="pct"></span>
+<div class="row">
+  <figure><figcaption>original</figcaption><img id="a"></figure>
+  <figure><figcaption>reordered</figcaption><img id="b"></figure>
+</div>
+<script>
+  const s = document.getElementById('s');
+  const set = () => {
+    const i = String(s.value).padStart(2, '0');
+    document.getElementById('a').src = `orig/frame_${i}.png`;
+    document.getElementById('b').src = `reordered/frame_${i}.png`;
+    document.getElementById('pct').textContent =
+      Math.round((s.value / s.max) * 100) + '% of bytes';
+  };
+  s.addEventListener('input', set); set();
+</script>
