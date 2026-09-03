@@ -36,3 +36,14 @@ def rank_groups(heatmap: np.ndarray, width: int, height: int,
     # Stable descending sort: highest saliency first, ties keep raster order.
     order = np.argsort(-means, kind="stable")
     return [int(i) for i in order]
+
+
+def expected_benefit(order: Sequence[int], num_groups: int, top_k: int = 8) -> float:
+    """Cheap expected-benefit score in [0,1]. Each group's natural scan position equals
+    its raster index, so a top-k of high-index groups means the subject loads late in
+    natural order and reordering pays off."""
+    if num_groups <= 1:
+        return 0.0
+    k = min(top_k, num_groups)
+    mean_pos = sum(order[:k]) / k
+    return mean_pos / (num_groups - 1)
