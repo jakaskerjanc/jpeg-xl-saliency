@@ -30,7 +30,13 @@ def _load_jxl(path: Path) -> np.ndarray:
     djxl = os.environ.get("DJXL", "djxl")
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "out.png"
-        proc = subprocess.run([djxl, str(path), str(out)], capture_output=True, text=True)
+        try:
+            proc = subprocess.run([djxl, str(path), str(out)], capture_output=True, text=True)
+        except FileNotFoundError as e:
+            raise RuntimeError(
+                f"could not decode {path} with '{djxl}'. Install the JXL extra "
+                f"(pip install 'jxl-saliency[jxl]') or a libjxl >=0.12 djxl.\n{e}"
+            ) from e
         if proc.returncode != 0 or not out.exists():
             raise RuntimeError(
                 f"could not decode {path} with '{djxl}'. Install the JXL extra "
