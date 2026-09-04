@@ -73,5 +73,9 @@ def reorder_by_saliency(in_path, out_path, *, model: SaliencyModel | None = None
         shutil.copyfile(in_path, out_path)
         return ReorderResult(Status.NO_BENEFIT, n, benefit)
 
-    out_path.write_bytes(reorder(data, order))
-    return ReorderResult(Status.REORDERED, n, benefit)
+    out = reorder(data, order)
+    out_path.write_bytes(out)
+    # `reorder` silently passes the input through on an internal Unsupported,
+    # so derive the label from the bytes rather than assuming it reordered.
+    status = Status.REORDERED if out != data else Status.NOT_REORDERABLE
+    return ReorderResult(status, n, benefit)
