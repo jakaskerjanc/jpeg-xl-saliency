@@ -30,6 +30,9 @@ pub fn to_codestream(file: &[u8]) -> (Vec<u8>, Wrapping) {
         let kind = &file[i + 4..i + 8];
         let (payload_start, box_end) = if size == 1 {
             // 64-bit largesize
+            if i + 16 > file.len() {
+                break; // truncated before the largesize field
+            }
             let ls = u64::from_be_bytes(file[i + 8..i + 16].try_into().unwrap()) as usize;
             (i + 16, i + ls)
         } else if size == 0 {
@@ -37,6 +40,13 @@ pub fn to_codestream(file: &[u8]) -> (Vec<u8>, Wrapping) {
         } else {
             (i + 8, i + size)
         };
+        // Adversarial box sizes (e.g. a largesize of 0, giving box_end == i)
+        // would stall or run past the buffer; require forward progress and
+        // in-bounds end. A hang here is uncatchable by the caller's
+        // catch_unwind, so this guard is the DoS backstop.
+        if box_end <= i || box_end > file.len() {
+            break;
+        }
         match kind {
             b"jxlc" => cs.extend_from_slice(&file[payload_start..box_end]),
             b"jxlp" => cs.extend_from_slice(&file[payload_start + 4..box_end]), // skip seq no.

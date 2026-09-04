@@ -44,6 +44,15 @@ ADVERSARIAL_INPUTS = {
         + b"\x00\x00\x00\x01jxlc"  # size == 1 signals a 64-bit largesize
         # that follows, but the buffer ends right here -- truncated.
     ),
+    # size == 1 + a 64-bit largesize of 0 -> box_end == i, which used to
+    # loop forever in the demux (an uncatchable hang, unlike the truncated
+    # case above which panics and is caught). Regression guard for the
+    # infinite-loop DoS.
+    "container_box_largesize_zero": (
+        b"\x00\x00\x00\x0cJXL \x0d\x0a\x87\x0a"
+        + b"\x00\x00\x00\x01jxlc"
+        + b"\x00\x00\x00\x00\x00\x00\x00\x00"  # largesize == 0
+    ),
 }
 # fmt: on
 
