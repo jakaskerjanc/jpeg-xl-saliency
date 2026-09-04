@@ -2,6 +2,13 @@ from __future__ import annotations
 
 import numpy as np
 
+# Cap inference resolution. DeepGaze runs a full CNN forward pass, so a
+# full-res multi-group image (the feature's target) OOMs; downscale the
+# longest side to this before inference. `rank_groups` upsamples the
+# heatmap back to the full grid via nearest-neighbour, so the coarser
+# heatmap costs nothing at the group-ranking granularity.
+_MAX_SIDE = 1024
+
 
 class DeepGazeIIE:
     """DeepGaze IIE fixation-density model. Requires: pip install 'jxl-saliency[deepgaze]'."""
@@ -18,8 +25,21 @@ class DeepGazeIIE:
         self.device = device
         self.model = deepgaze_pytorch.DeepGazeIIE(pretrained=True).to(device).eval()
 
+    @staticmethod
+    def _downscale(rgb: np.ndarray) -> np.ndarray:
+        h, w = rgb.shape[:2]
+        longest = max(h, w)
+        if longest <= _MAX_SIDE:
+            return rgb
+        from PIL import Image
+        scale = _MAX_SIDE / longest
+        new_w, new_h = max(1, round(w * scale)), max(1, round(h * scale))
+        img = Image.fromarray(rgb).resize((new_w, new_h), Image.BILINEAR)
+        return np.asarray(img, dtype=rgb.dtype)
+
     def predict(self, rgb: np.ndarray) -> np.ndarray:
         torch = self._torch
+        rgb = self._downscale(rgb)
         h, w = rgb.shape[:2]
         # Uniform (zero) centerbias on purpose: we are trying to improve on the center
         # prior, so we do not want to re-inject it into the ranking.
