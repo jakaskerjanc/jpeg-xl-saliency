@@ -69,3 +69,69 @@ def test_fake_heatmaps_built_only_at_startup(perf, tmp_path, monkeypatch):
     perf.run("fake", passes=2, device="cpu", threads=None, seed=0,
              out=tmp_path / "r.json", images=[rotated, small])
     assert len(built) == 2, built   # one per image, none during the passes
+
+
+# ---- compare ------------------------------------------------------------------
+
+ENV = {"cpu_model": "X", "cpu_count": 8, "torch_threads": 4, "device": "cpu",
+       "power_profile": "performance", "on_ac": True, "python": "3.13.0", "torch": "2.16"}
+
+
+def _result(tmp_path, name, totals, env=None, reorder=0.001):
+    r = {"schema": 1, "env": {**ENV, **(env or {})}, "settings": {"model": "fake"},
+         "startup_s": 0.0,
+         "passes": [{"index": i, "wall_s": t,
+                     "files": [{"name": "a.jxl", "seconds": t,
+                                "stages": {"decode_pixels": t * 0.9, "reorder": reorder}}]}
+                    for i, t in enumerate(totals)]}
+    p = tmp_path / name
+    p.write_text(json.dumps(r))
+    return p
+
+
+def _row(report, metric):
+    line = next(l for l in report.splitlines() if l.startswith(metric + " "))
+    return [c.strip() for c in line.split("|")]
+
+
+def test_compare_flags_real_slowdown(perf, tmp_path):
+    rep = perf.compare(_result(tmp_path, "a", [10, 10.2, 9.9]), _result(tmp_path, "b", [12, 12.1, 11.9]))
+    assert _row(rep, "total")[-1] == "slower"
+    assert _row(rep, "total")[3].startswith("+")
+
+
+def test_compare_flags_speedup(perf, tmp_path):
+    rep = perf.compare(_result(tmp_path, "a", [12, 12.1, 11.9]), _result(tmp_path, "b", [10, 10.2, 9.9]))
+    assert _row(rep, "total")[-1] == "faster"
+
+
+def test_compare_ignores_noise(perf, tmp_path):
+    rep = perf.compare(_result(tmp_path, "a", [10, 11, 9]), _result(tmp_path, "b", [10.3, 11.2, 9.4]))
+    assert _row(rep, "total")[-1] == "~same"
+
+
+def test_compare_small_change_under_5pct(perf, tmp_path):
+    rep = perf.compare(_result(tmp_path, "a", [10.0, 10.01, 9.99]), _result(tmp_path, "b", [10.3, 10.31, 10.29]))
+    assert _row(rep, "total")[-1] == "~same"
+
+
+def test_compare_single_pass(perf, tmp_path):
+    rep = perf.compare(_result(tmp_path, "a", [10]), _result(tmp_path, "b", [12]))
+    assert _row(rep, "total")[-1] == "slower"
+
+
+def test_compare_reports_stages(perf, tmp_path):
+    rep = perf.compare(_result(tmp_path, "a", [10, 10, 10], reorder=0.001),
+                       _result(tmp_path, "b", [10, 10, 10], reorder=0.002))
+    assert _row(rep, "reorder")[-1] == "slower"
+    assert _row(rep, "decode_pixels")[-1] == "~same"
+
+
+def test_compare_warns_on_env_diff(perf, tmp_path):
+    rep = perf.compare(_result(tmp_path, "a", [10]), _result(tmp_path, "b", [10], env={"power_profile": "balanced"}))
+    assert "WARNING: environments differ: power_profile" in rep
+
+
+def test_compare_no_warning_when_same_env(perf, tmp_path):
+    rep = perf.compare(_result(tmp_path, "a", [10]), _result(tmp_path, "b", [10]))
+    assert "WARNING" not in rep

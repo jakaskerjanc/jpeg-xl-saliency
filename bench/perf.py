@@ -219,7 +219,33 @@ def summary(result: dict) -> str:
 # -------------------------------------------------------------------- compare
 
 def compare(a: Path, b: Path) -> str:
-    raise SystemExit("compare: not implemented yet")
+    """Report per-metric medians of A (before) and B (after). A change is
+    flagged only if it exceeds both runs' spread (IQR across passes) and 5 %."""
+    ra, rb = json.loads(Path(a).read_text()), json.loads(Path(b).read_text())
+    diffs = [f"{k} ({ra['env'].get(k)} vs {rb['env'].get(k)})"
+             for k in ENV_FIELDS if ra["env"].get(k) != rb["env"].get(k)]
+    if ra["settings"].get("model") != rb["settings"].get("model"):
+        diffs.append(f"model ({ra['settings'].get('model')} vs {rb['settings'].get('model')})")
+
+    lines = []
+    if diffs:
+        lines += ["WARNING: environments differ: " + ", ".join(diffs), ""]
+    lines += [f"A: {a}", f"B: {b}", "",
+              f"{'metric':<14} | {'A median':>10} | {'B median':>10} | {'Δ%':>8} | verdict",
+              "-" * 62]
+    sa, sb = metric_series(ra), metric_series(rb)
+    for name in sa:
+        xa, xb = sa[name], sb[name]
+        if not any(xa) and not any(xb):
+            continue  # stage never ran in either result
+        ma, mb = st.median(xa), st.median(xb)
+        pct = (mb - ma) / ma * 100 if ma else float("inf")
+        if abs(mb - ma) > max(_iqr(xa), _iqr(xb)) and abs(pct) > FLAG_PCT:
+            verdict = "slower" if mb > ma else "faster"
+        else:
+            verdict = "~same"
+        lines.append(f"{name:<14} | {ma:10.4f} | {mb:10.4f} | {pct:+7.1f}% | {verdict}")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------------ cli
