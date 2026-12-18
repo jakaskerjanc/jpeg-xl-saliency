@@ -4,7 +4,7 @@ import pytest
 
 FIX = Path(__file__).parents[2] / "tests" / "fixtures"
 
-@pytest.mark.skipif(shutil.which("djxl") is None, reason="needs libjxl >=0.12 djxl")
+@pytest.mark.skipif(shutil.which("djxl") is None, reason="needs libjxl >=0.13 djxl")
 def test_render_emits_frames(tmp_path):
     import sys
     sys.path.insert(0, str(Path(__file__).parents[2] / "demo"))

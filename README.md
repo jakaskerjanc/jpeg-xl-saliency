@@ -168,7 +168,7 @@ reorderable file with reversed, shuffled and saliency orders, decodes with
 back byte-identical, and whether a file *should* be reorderable is computed up
 front, so a silent pass-through cannot pass. Encodes are cached in
 `tests/corpus/.cache/` (keyed by image, flags and `cjxl` version). Needs
-`cjxl`/`djxl` (libjxl ≥ 0.12) on `PATH`.
+`cjxl`/`djxl` (libjxl ≥ 0.13) on `PATH`.
 
 ## Benchmarking
 

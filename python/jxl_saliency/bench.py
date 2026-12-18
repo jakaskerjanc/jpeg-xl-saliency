@@ -37,7 +37,7 @@ def bytes_until_sharp(file_bytes: bytes, region, steps: int = 20, target: float 
     x0, y0, x1, y1 = region
     full = _decode_partial(file_bytes, djxl)
     if full is None:
-        raise RuntimeError("need libjxl >=0.12 djxl with --allow_partial_files")
+        raise RuntimeError("need libjxl >=0.13 djxl with --allow_partial_files")
     full_e = edge_energy(full[y0:y1, x0:x1])
     if full_e == 0.0:
         return 1.0
