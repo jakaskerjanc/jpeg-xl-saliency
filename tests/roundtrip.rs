@@ -193,3 +193,29 @@ fn container_output_decodes_with_libjxl_djxl() {
         String::from_utf8_lossy(&status.stderr)
     );
 }
+
+/// An order that reproduces the input's current section layout must return
+/// the input codestream unchanged, not a re-encoded TOC. For an
+/// already-permuted file that is its own (center-first) order, not the
+/// identity.
+#[test]
+fn current_layout_order_returns_input_unchanged() {
+    for name in ["multigroup_bare.jxl", "multigroup_permuted.jxl"] {
+        let (cs, _) = to_codestream(&load_fixture(name));
+        let st = parse(&cs).unwrap();
+        let prefix = 2 + st.num_dc_groups;
+        // physical slot -> natural section, then the pass-0 HF groups in
+        // physical order.
+        let mut phys_to_nat = vec![0usize; st.num_sections];
+        match &st.permutation {
+            Some(p) => p.iter().enumerate().for_each(|(nat, &ph)| phys_to_nat[ph as usize] = nat),
+            None => phys_to_nat.iter_mut().enumerate().for_each(|(i, v)| *v = i),
+        }
+        let order: Vec<u32> = phys_to_nat[prefix..prefix + st.num_groups]
+            .iter()
+            .map(|&nat| (nat - prefix) as u32)
+            .collect();
+        let out = reorder_codestream(&cs, &order).unwrap();
+        assert!(out == cs, "{name}: unchanged layout was rewritten");
+    }
+}

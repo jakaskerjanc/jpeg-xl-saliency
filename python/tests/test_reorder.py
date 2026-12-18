@@ -65,3 +65,11 @@ def test_jpeg_reconstruction_survives_reorder(tmp_path):
     subprocess.run(["djxl", str(src), str(jpg), "--quiet"], check=True, capture_output=True)
     assert jpg.read_bytes() == (FIX / "metadata_jpeg.jpg").read_bytes()
 
+
+@pytest.mark.parametrize("name", ["multigroup_container.jxl", "multigroup_bare.jxl", "metadata_jpeg.jxl"])
+def test_identity_order_returns_input_unchanged(name):
+    """An order that leaves the section layout as it is must not rewrite the
+    file at all (no TOC re-encode, no container rebuild)."""
+    data = (FIX / name).read_bytes()
+    n = _reorder.num_hf_groups(data)
+    assert _reorder.reorder(data, list(range(n))) == data

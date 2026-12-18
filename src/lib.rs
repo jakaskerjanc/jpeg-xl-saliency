@@ -159,6 +159,8 @@ mod reorder_pyfn {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let (codestream, wrapping) = container::to_codestream(data);
             match reorder::reorder_codestream(&codestream, &order) {
+                // Unchanged layout: return the file itself, byte for byte.
+                Ok(new_codestream) if new_codestream == codestream => data.to_vec(),
                 Ok(new_codestream) => container::from_codestream(&new_codestream, &wrapping),
                 Err(_unsupported) => data.to_vec(),
             }

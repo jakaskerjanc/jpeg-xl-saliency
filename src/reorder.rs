@@ -58,8 +58,9 @@ use crate::toc::{self, BitReader, BitWriter};
 /// Rebuild `codestream` with its HF `GroupPass` sections physically
 /// reordered so that, within each pass, group `hf_group_order[i]` becomes
 /// the `i`-th HF section on disk. `hf_group_order` must be a permutation of
-/// `0..num_groups`. Passing the identity order (`0..num_groups`) yields a
-/// codestream that decodes identically to the input.
+/// `0..num_groups`. An order that reproduces the input's current section
+/// layout (the identity, for a file without a TOC permutation) returns the
+/// input codestream unchanged.
 pub fn reorder_codestream(
     codestream: &[u8],
     hf_group_order: &[u32],
@@ -124,6 +125,25 @@ pub fn reorder_codestream(
                 "internal error: physical_to_natural is not a valid permutation".to_string(),
             ));
         }
+    }
+
+    // Nothing moves: the requested layout is the input's own. Return the
+    // input as is (the caller then returns the original file untouched)
+    // rather than re-encoding an equivalent TOC.
+    let input_physical_to_natural: Vec<usize> = match &st.permutation {
+        Some(p_in) => {
+            let mut inv = vec![usize::MAX; num_sections];
+            for (nat, &phys) in p_in.iter().enumerate() {
+                if let Some(slot) = inv.get_mut(phys as usize) {
+                    *slot = nat;
+                }
+            }
+            inv
+        }
+        None => (0..num_sections).collect(),
+    };
+    if physical_to_natural == input_physical_to_natural {
+        return Ok(codestream.to_vec());
     }
 
     // P[natural] = physical: the inverse mapping, in the natural->physical
