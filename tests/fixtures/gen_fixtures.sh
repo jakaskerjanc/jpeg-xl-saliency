@@ -74,5 +74,28 @@ frame1.save(sys.argv[1], save_all=True, append_images=[frame2], duration=100, lo
 PYEOF
 $CJXL "$tmpdir/anim.png" animation.jxl -e 3 --lossless_jpeg=0
 
+# --- lossless-JPEG fixture with Exif + XMP (issue #3): cjxl --lossless_jpeg=1
+# writes jxlp(header), jbrd, brob(Exif), brob(XMP), jxlp(frames). A reorder must
+# keep every box and the jxlp split, so djxl still rebuilds metadata_jpeg.jpg
+# byte-for-byte. 640x512 = 6 groups. Regenerate the .jpg and .jxl together
+# (the .jxl only reconstructs its own .jpg). Needs Pillow.
+python3 - "$tmpdir/src.ppm" metadata_jpeg.jpg << 'PYEOF'
+import sys
+from PIL import Image
+
+im = Image.open(sys.argv[1]).crop((700, 800, 700 + 640, 800 + 512))
+exif = Image.Exif()
+exif[0x010F] = "FixtureCam"
+exif[0x0110] = "Model 1"
+exif[0x8298] = "CC0 test fixture"
+xmp = (b'<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>'
+       b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF '
+       b'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+       b'<rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" '
+       b'dc:creator="fixture"/></rdf:RDF></x:xmpmeta><?xpacket end="w"?>')
+im.save(sys.argv[2], quality=85, exif=exif.tobytes(), xmp=xmp)
+PYEOF
+$CJXL metadata_jpeg.jpg metadata_jpeg.jxl --lossless_jpeg=1 --quiet
+
 echo "fixtures written:"
-ls -la ./*.jxl
+ls -la ./*.jxl ./*.jpg
