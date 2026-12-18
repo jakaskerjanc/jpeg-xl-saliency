@@ -180,7 +180,41 @@ pub fn reorder_codestream(
         out.extend_from_slice(blob);
     }
 
+    // Self-check before handing the bytes out: re-read our own output and
+    // confirm it carries exactly the input's sections. On any mismatch the
+    // caller passes the input through unchanged.
+    verify_reordered(codestream, &out)?;
     Ok(out)
+}
+
+/// Checks that `output` is a valid rewrite of `input`: it parses, has the
+/// same frame structure and section sizes, keeps every byte before the
+/// TOC, and every section's bytes are identical to the input's (wherever
+/// the TOC places them). Used by [`reorder_codestream`] on its own output,
+/// like jxltran's `--check_reversible`.
+pub fn verify_reordered(input: &[u8], output: &[u8]) -> Result<(), Unsupported> {
+    let fail = |what: &str| Unsupported::ParseError(format!("self-check failed: {what}"));
+    let a = headers::parse(input)?;
+    let b = headers::parse(output).map_err(|e| fail(&format!("output does not parse ({e})")))?;
+    if (a.num_sections, a.num_groups, a.num_passes, a.num_dc_groups)
+        != (b.num_sections, b.num_groups, b.num_passes, b.num_dc_groups)
+        || a.toc_bit_offset != b.toc_bit_offset
+        || a.sizes != b.sizes
+    {
+        return Err(fail("frame structure or section sizes differ"));
+    }
+    let header_bytes = a.toc_bit_offset / 8;
+    if input[..header_bytes] != output[..header_bytes] {
+        return Err(fail("bytes before the TOC differ"));
+    }
+    let la = build_natural_lookup(&a, input)?;
+    let lb = build_natural_lookup(&b, output).map_err(|e| fail(&e.to_string()))?;
+    for (&(sa, len), &(sb, _)) in la.iter().zip(&lb) {
+        if input[sa..sa + len] != output[sb..sb + len] {
+            return Err(fail("section bytes differ"));
+        }
+    }
+    Ok(())
 }
 
 /// Builds a `natural_index -> (byte_offset, byte_len)` lookup for each

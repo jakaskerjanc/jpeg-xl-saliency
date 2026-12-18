@@ -335,7 +335,7 @@ pub fn lehmer_encode(perm: &[u32]) -> Vec<u32> {
         let mut i = p as usize + 1;
         while i <= n {
             used[i] += 1;
-            i += i & i.wrapping_neg();
+            i += i.isolate_lowest_one();
         }
     }
     lehmer
