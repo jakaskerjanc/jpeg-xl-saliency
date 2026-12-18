@@ -162,7 +162,7 @@ def test_deepgaze_default_passes(perf):
 
 def test_environment_records_decoder_and_djxl(perf):
     env = perf.environment("cpu", None)
-    assert env["decoder"].split()[0] in ("pillow_jxl", "djxl")
+    assert env["decoder"].startswith("pillow_jxl ")
     assert "djxl" in env and "cjxl" in env
     assert {"cjxl", "djxl", "decoder"} <= set(perf.ENV_FIELDS)
 
