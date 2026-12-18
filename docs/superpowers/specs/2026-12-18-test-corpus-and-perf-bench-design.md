@@ -122,6 +122,7 @@ The user chose A.
   | 2 | panoramas (≈ 3:1 and ≥ 4.5:1) | wide extremes |
   | 2 | ≥ 25 MP originals | large images, memory/time |
   | 1 | odd dimensions both sides (e.g. 1001×667) | rounding paths |
+  | 1 | a ≥ 15 MB original JPEG (added at user request; 25 images total) | large file I/O, decode time |
 
 - **`tests/corpus/manifest.json`** — one entry per image: `file`, `width`,
   `height`, `bytes`, `sha256`, `source_page` (Commons file page), `download_url`,

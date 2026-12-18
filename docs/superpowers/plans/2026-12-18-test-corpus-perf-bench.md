@@ -143,7 +143,7 @@
 **Interfaces:**
 - Produces: `tests/corpus/manifest.json` = `{"images": [entry, ...]}`, entry keys: `file`, `width`, `height`, `bytes`, `sha256`, `source_page`, `download_url`, `author`, `license`, `license_url`, `content`, `slot`, `resized_locally` (bool), `exif_orientation` (int, 1 if none). `width`/`height` are the JPEG's **stored** dimensions (Pillow `Image.open(p).size`, no transpose).
 - `selection.json` = list of `{"title": "File:...jpg", "slot": str, "target_width": int | null, "content": str, "exif_orientation": int?}`. `target_width: null` = full original.
-- Slots (names used in `slot`, counts from spec §1): `tiny`×2, `strip`×2, `boundary`×3, `exact`×2, `typical`×5, `camera`×3, `tall`×2, `pano`×2, `huge`×2, `odd`×1.
+- Slots (names used in `slot`, counts from spec §1): `tiny`×2, `strip`×2, `boundary`×3, `exact`×2, `typical`×5, `camera`×3, `tall`×2, `pano`×2, `huge`×2, `odd`×1, `heavy`×1 (≥ 15 MB file; added at user request — 25 images total).
 
 - [ ] **Step 1: Write failing test** `test_corpus_manifest.py`:
   - `test_manifest_integrity`: every entry's file exists, sha256 and byte size match, `Image.open(...).size == (width, height)`, `format == "JPEG"`, `mode in {"RGB", "L"}`.
