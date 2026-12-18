@@ -76,7 +76,30 @@ not just re-encoding and hoping.
 
 `reorder` only ever rewrites the TOC (the permutation + group byte offsets)
 and physically relocates the corresponding group byte ranges. It never
-touches pixel/entropy-coded data.
+touches pixel/entropy-coded data. Before returning, `reorder` re-reads its
+own output and checks that every section's bytes match the input's; on any
+mismatch it returns the input unchanged. Reordered files are also checked with
+jxl-rs, the decoder in Chrome and Firefox, and with `djxl` on the
+real-world corpus.
+
+There is no size limit: frames of any number of TOC sections are
+reorderable, including large progressive files (`cjxl -p` writes three
+passes, so a 25 MP progressive image already has over 1000 sections).
+
+An order that leaves the section layout as it is returns the input
+unchanged, byte-for-byte.
+
+## Metadata and JPEG reconstruction
+
+For container files, every box that is not codestream -- Exif, XMP, JUMBF,
+`jbrd`, `jxll`, `jxli`, unknown boxes -- is kept byte-for-byte and in its
+original order. The codestream boxes keep their layout too: a `jxlc` stays
+one `jxlc`, and `jxlp` parts keep their positions and lengths, with the last
+part taking up the size change. This matters for files transcoded from JPEG
+(`cjxl --lossless_jpeg=1`): libjxl only rebuilds the original JPEG when the
+`jbrd` box comes before the codestream frames, which cjxl arranges by
+splitting the codestream around it. After a reorder, `djxl out.jxl out.jpg`
+still gives back the original JPEG byte-for-byte.
 
 ## Error handling
 
@@ -88,45 +111,11 @@ touches pixel/entropy-coded data.
 
 ## Limitations
 
-- **Metadata is dropped whenever `reorder` succeeds on a container-wrapped
-  multi-group file.** This applies to every successful reorder rewrite --
-  including an identity order that leaves the physical group layout
-  unchanged -- not only to orders that actually move groups: the output is
-  unconditionally rebuilt as a bare signature box plus a single `jxlc`
-  codestream box. Any other boxes in the input container -- Exif, XMP,
-  thumbnail, or other ancillary metadata -- are **not** carried into the
-  output. Pixel data and the codestream itself remain byte-for-byte
-  losslessly reconstructible; only non-pixel container metadata is lost.
-  Inputs that `reorder` passes through unchanged (unsupported, single-group,
-  animation, or malformed) retain their original bytes -- and therefore
-  their metadata -- verbatim. Carrying metadata boxes through the rewrite
-  path is a possible future enhancement, not implemented here.
 - **Only some files are reorderable.** Reordering requires a single-image
   (non-animated), VarDCT-coded JXL with more than one 256px HF group.
   Animations (multiple displayed frames), single-group images, and
   non-VarDCT files are detected and passed through unchanged by both
   `num_hf_groups` (returns 1) and `reorder`.
-- **Very large images are not reorderable.** The TOC permutation encoder
-  can represent at most 1023 sections (see `toc::max_encodable_sections`;
-  derived from the `l <= 10` split-exponent cap the encoder's single-level
-  prefix-code table requires). A frame with more than 1023 sections --
-  roughly, more than about a thousand 256px HF groups plus DC groups plus
-  the fixed `LfGlobal`/`HfGlobal` sections, i.e. an extremely large image --
-  is treated as not reorderable: `num_hf_groups` returns 1 and `reorder`
-  passes the input through unchanged, exactly like any other unsupported
-  structure. Sections are `2 + DC groups + HF groups × passes`, so the
-  limit is reached at roughly 64 MP for a single-pass file but already at
-  roughly 25 MP for a progressive one (`cjxl -p` writes 3 passes); the
-  corpus test (`pytest -m corpus`) exercises both sides of it.
-- **Lossless-JPEG-transcoded JXL loses its reconstruction box on reorder.**
-  A JXL produced by transcoding a JPEG (`cjxl --lossless_jpeg=1` or
-  equivalent) carries a `jbrd` box with the data needed to reconstruct the
-  original JPEG bytes exactly. Because `reorder` unconditionally rebuilds
-  successful output as a bare signature box plus a single `jxlc` codestream
-  box (see the metadata-dropping note above), that `jbrd` box is dropped
-  along with any other container metadata. Byte-exact JPEG reconstruction
-  is therefore not preserved by `reorder`; pixel-identity of the decoded
-  image still holds.
 - **The pass-through safety net relies on `panic = "unwind"`.** Malformed
   or unsupported input is made safe via `std::panic::catch_unwind` at the
   Python FFI boundary (see `src/lib.rs`), which only works under Rust's
@@ -159,7 +148,7 @@ from your OS packages.
 |---|---|---|
 | `.venv/bin/python -m pytest` | unit + integration tests, incl. corpus manifest checks | ~1 min |
 | `.venv/bin/python -m pytest -m corpus` | end-to-end lossless test on the real-world corpus | ~4.5 min (first run ~10 min more, encoding) |
-| `PYO3_PYTHON=$PWD/.venv/bin/python cargo test --features testutil` | Rust unit + round-trip tests (jxl-oxide oracle) | ~3 min |
+| `PYO3_PYTHON=$PWD/.venv/bin/python cargo test --features testutil` | Rust unit + round-trip tests (jxl-oxide and jxl-rs oracles; one test builds a >1023-section frame with `cjxl`, skipped without it) | ~1 min |
 
 The **corpus test** (`python/tests/test_corpus.py`) takes the 25 photos in
 `tests/corpus/` (see its README: sizes from 200×150 to 45 MP, panoramas, tall
