@@ -87,7 +87,8 @@ def _line(r: FileResult) -> str:
         return f"  {r.path}: reordered {r.num_groups} groups (benefit {r.benefit:.2f})"
     if r.status is Status.NO_BENEFIT:
         return f"  {r.path}: no benefit ({r.benefit:.2f}), copied unchanged"
-    return f"  {r.path}: not reorderable, copied unchanged"
+    why = f" ({r.note})" if r.note else ""
+    return f"  {r.path}: not reorderable{why}, copied unchanged"
 
 
 def _main_folder(args) -> int:
@@ -126,7 +127,7 @@ def _main_folder(args) -> int:
     try:
         results = reorder_folder(
             in_dir, out_dir, model=model, min_benefit=args.min_benefit,
-            dump_dir=Path(args.dump_map) if args.dump_map else None,
+            dump_dir=Path(args.dump_map) if args.dump_map else None, verbose=args.verbose,
             on_result=lambda r: print(_line(r), flush=True))
     except FolderUsageError as e:
         print(f"error: {e}", file=sys.stderr)

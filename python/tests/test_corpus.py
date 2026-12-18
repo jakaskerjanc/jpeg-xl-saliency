@@ -59,6 +59,6 @@ def test_roundtrip(img, mode, encoded, tmp_path):
 
     sal = tmp_path / "saliency.jxl"
     res = reorder_by_saliency(src, sal, model=cu.GaussianFakeModel(), min_benefit=0.0)
-    assert res.status in (Status.REORDERED, Status.NO_BENEFIT)
+    assert res.status is Status.REORDERED, res
     assert np.array_equal(cu.decode_pixels(sal), ref), \
         f"{img.file.name} {mode} saliency order: pixels differ"

@@ -55,7 +55,7 @@ def test_error_continues(mixed, tmp_path, monkeypatch):
 
     def flaky(in_path, *a, **kw):
         if Path(in_path).name == "a.jxl":
-            raise UnsupportedGroupSize("boom")
+            raise RuntimeError("boom")
         return real(in_path, *a, **kw)
 
     monkeypatch.setattr(batch, "reorder_by_saliency", flaky)
@@ -158,3 +158,29 @@ def test_rerun_into_existing_output_replaces_stale_copies(tmp_path):
     (r,) = reorder_folder(d, out, model=CountingModel())
     assert r.status is Status.NOT_REORDERABLE
     assert (out / "b.jxl").read_bytes() == SINGLE.read_bytes()
+
+
+def test_unsupported_group_size_is_copied_as_not_reorderable(mixed, tmp_path, monkeypatch):
+    def unsupported(in_path, *a, **kw):
+        raise UnsupportedGroupSize("only 256px groups are supported")
+
+    monkeypatch.setattr(batch, "reorder_by_saliency", unsupported)
+    out = tmp_path / "out"
+    res = {r.path.name: r for r in reorder_folder(mixed, out, model=CountingModel())}
+    a = res["a.jxl"]
+    assert a.error is None and a.status is Status.NOT_REORDERABLE
+    assert a.note == "only 256px groups are supported"
+    assert (out / "a.jxl").read_bytes() == (mixed / "a.jxl").read_bytes()
+
+
+def test_verbose_passed_through(mixed, tmp_path, monkeypatch):
+    seen = []
+    real = batch.reorder_by_saliency
+
+    def spy(in_path, *a, **kw):
+        seen.append(kw.get("verbose"))
+        return real(in_path, *a, **kw)
+
+    monkeypatch.setattr(batch, "reorder_by_saliency", spy)
+    reorder_folder(mixed, tmp_path / "out", model=CountingModel(), verbose=True)
+    assert seen and all(v is True for v in seen)

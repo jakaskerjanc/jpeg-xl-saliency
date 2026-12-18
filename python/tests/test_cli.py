@@ -107,7 +107,7 @@ def test_folder_mode_error_exit_1(tmp_path, counted_model, monkeypatch, capsys):
 
     def flaky(p, *a, **kw):
         if "multi" in str(p):
-            raise UnsupportedGroupSize("boom")
+            raise RuntimeError("boom")
         return real(p, *a, **kw)
 
     monkeypatch.setattr(batch, "reorder_by_saliency", flaky)
@@ -162,3 +162,30 @@ def test_folder_reorderable_check(tmp_path, capsys):
     only_single.mkdir()
     shutil.copy(FIX / "single_group.jxl", only_single / "s.jxl")
     assert cli.main(["--reorderable-check", str(only_single)]) == 1
+
+
+def test_folder_mode_unsupported_group_size_is_copied(tmp_path, counted_model, monkeypatch, capsys):
+    d = _folder(tmp_path, "multi")
+
+    def unsupported(p, *a, **kw):
+        raise UnsupportedGroupSize("only 256px groups")
+
+    monkeypatch.setattr(batch, "reorder_by_saliency", unsupported)
+    assert cli.main([str(d), str(tmp_path / "out")]) == 0
+    out = capsys.readouterr().out
+    assert ": not reorderable (only 256px groups), copied unchanged" in out
+    assert ", 1 copied, 0 failed (" in out
+
+
+def test_folder_mode_verbose(tmp_path, counted_model, monkeypatch):
+    d = _folder(tmp_path, "multi")
+    seen = []
+    real = batch.reorder_by_saliency
+
+    def spy(p, *a, **kw):
+        seen.append(kw.get("verbose"))
+        return real(p, *a, **kw)
+
+    monkeypatch.setattr(batch, "reorder_by_saliency", spy)
+    assert cli.main([str(d), str(tmp_path / "out"), "--verbose"]) == 0
+    assert seen == [True]

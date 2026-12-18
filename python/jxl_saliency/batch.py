@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Sequence
 
-from .orchestrator import Status, reorder_by_saliency
+from .orchestrator import Status, UnsupportedGroupSize, reorder_by_saliency
 from .saliency import SaliencyModel
 
 
@@ -28,6 +28,7 @@ class FileResult:
     benefit: float
     seconds: float                 # wall time for this file
     stages: dict[str, float] = field(default_factory=dict)
+    note: str | None = None        # why a file was not reorderable, if known
 
 
 def list_jxl(in_dir: Path) -> list[Path]:
@@ -38,11 +39,13 @@ def list_jxl(in_dir: Path) -> list[Path]:
 
 def reorder_files(paths: Sequence[Path], out_dir: Path, *, model: SaliencyModel,
                   dump_dir: Path | None = None, min_benefit: float = 0.15, top_k: int = 8,
+                  verbose: bool = False,
                   on_result: Callable[[FileResult], None] | None = None) -> list[FileResult]:
     """Reorder `paths` in the given order into `out_dir` (same file names).
 
     Not-reorderable and no-benefit files are copied unchanged so the output
-    folder is always complete. A file that raises is recorded as an error and
+    folder is always complete; so is a file whose group grid this version
+    does not support (`UnsupportedGroupSize`, reported in `note`). A file that raises is recorded as an error and
     the loop continues.
     """
     out_dir = Path(out_dir)
@@ -59,13 +62,17 @@ def reorder_files(paths: Sequence[Path], out_dir: Path, *, model: SaliencyModel,
             res = reorder_by_saliency(
                 p, out, model=model, min_benefit=min_benefit, top_k=top_k,
                 dump_map=None if dump_dir is None else Path(dump_dir) / f"{p.stem}.png",
-                timings=stages)
+                verbose=verbose, timings=stages)
             if res.status is Status.NOT_REORDERABLE:
                 # Always (re)write: an existing file may be stale output from
                 # an earlier run into the same folder.
                 shutil.copyfile(p, out)
             r = FileResult(p, res.status, None, res.num_groups, res.benefit,
                            time.perf_counter() - t0, stages)
+        except UnsupportedGroupSize as e:
+            shutil.copyfile(p, out)
+            r = FileResult(p, Status.NOT_REORDERABLE, None, 0, 0.0,
+                           time.perf_counter() - t0, stages, note=str(e))
         except Exception as e:  # one bad file must not stop the folder
             r = FileResult(p, None, str(e) or type(e).__name__, 0, 0.0,
                            time.perf_counter() - t0, stages)
