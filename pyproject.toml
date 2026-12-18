@@ -28,3 +28,8 @@ jxl-saliency = "jxl_saliency.cli:main"
 [tool.maturin]
 python-source = "python"
 module-name = "jxl_saliency._reorder"
+
+[tool.pytest.ini_options]
+testpaths = ["python/tests"]
+markers = ["corpus: real-world corpus end-to-end (slow; run with -m corpus)"]
+addopts = "-m 'not corpus'"

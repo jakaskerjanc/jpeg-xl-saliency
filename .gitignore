@@ -14,3 +14,7 @@ __pycache__/
 
 # SDD workspace (subagent-driven-development scratch: ledger, briefs, reports)
 .superpowers/
+
+# Real-world corpus encode cache and perf benchmark results (generated)
+tests/corpus/.cache/
+bench/results/
