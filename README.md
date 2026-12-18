@@ -136,14 +136,21 @@ touches pixel/entropy-coded data.
 
 ## Testing
 
-Development uses a Python 3.13 virtualenv (the system Python may be newer than
-the PyO3 version on this branch supports):
+Development uses [uv](https://docs.astral.sh/uv/) and the committed `uv.lock`,
+so every contributor gets the same versions of every Python package
+(Python 3.13 from `.python-version`, CPU-only torch, all extras, maturin and
+pytest):
 
 ```bash
-uv venv -p 3.13 .venv
-VIRTUAL_ENV=.venv uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-VIRTUAL_ENV=.venv uv pip install maturin pytest -e '.[deepgaze]'
+uv sync --all-extras
 ```
+
+This creates `.venv` and builds the Rust extension in release mode. Run it again
+after pulling or switching branches: it installs exactly what `uv.lock` lists
+(removing anything else) and rebuilds the extension when `src/` changes. To change
+a dependency, edit `pyproject.toml`, run `uv lock`, and commit both files.
+`cjxl`/`djxl` (libjxl) are system tools that `uv.lock` cannot pin; install them
+from your OS packages.
 
 | Command | What it runs | Time |
 |---|---|---|
@@ -200,9 +207,9 @@ branch and compare against the matching baseline, or — better, since baselines
 age with the machine and the OS — run both commits back to back:
 
 ```bash
-git checkout main && maturin develop --release
+git checkout main && uv sync --all-extras
 .venv/bin/python bench/perf.py run --model fake --out /tmp/before.json
-git checkout my-branch && maturin develop --release
+git checkout my-branch && uv sync --all-extras
 .venv/bin/python bench/perf.py run --model fake --out /tmp/after.json
 .venv/bin/python bench/perf.py compare /tmp/before.json /tmp/after.json
 ```
@@ -213,8 +220,9 @@ a dependency bump).
 
 ### Fair runs and heat
 
-Same machine, plugged in, same power profile, same `.venv`; between the two
-runs only rebuild the extension or check out the other commit. Run on a clean
+Same machine, plugged in, same power profile; between the two runs only check
+out the other commit and `uv sync --all-extras`, so each run uses exactly the
+packages its commit's `uv.lock` lists. Run on a clean
 tree (commit first) so the recorded commit is what ran.
 
 Laptops throttle under sustained load, which inflates later passes. Each pass
