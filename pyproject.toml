@@ -9,7 +9,17 @@ requires-python = ">=3.9"
 dependencies = ["numpy>=1.23", "pillow>=10"]
 
 [project.optional-dependencies]
-deepgaze = ["torch>=2.1", "deepgaze-pytorch @ git+https://github.com/matthias-k/DeepGaze.git"]
+# deepgaze-pytorch is not on PyPI; pinned to a main commit (post-v1.2.0 model
+# loading bugfix + DeepGaze MSDB support) for reproducible installs.
+# Since v1.2.0 `import deepgaze_pytorch` eagerly imports its MSDB model, which
+# needs OpenAI CLIP and einops -- neither is declared by deepgaze-pytorch, so we
+# declare them here (CLIP is not on PyPI; pinned to a commit).
+deepgaze = [
+    "torch>=2.1",
+    "deepgaze-pytorch @ git+https://github.com/matthias-k/DeepGaze.git@c7db17e2d1d7ea6468ffdee2cfaddf141095dcff",
+    "clip @ git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6",
+    "einops",
+]
 jxl = ["pillow-jxl-plugin>=1.3"]
 
 [project.scripts]
