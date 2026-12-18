@@ -2,7 +2,7 @@
 """Folder-style performance benchmark for jxl-saliency.
 
     python bench/perf.py run --model fake|deepgaze [--passes N] [--device cpu|cuda]
-                             [--threads N] [--seed 0] [--out PATH]
+                             [--threads N] [--seed 0] [--out PATH] [--cooldown C]
     python bench/perf.py compare A.json B.json
 
 `run` processes the real-world corpus (tests/corpus, encoded with cjxl in
@@ -10,6 +10,9 @@
 image once per pass, through the same `reorder_files` code the CLI uses. Each
 pass uses a fresh seeded shuffle. Per-file, per-stage timings are kept raw in
 the JSON result so summaries can be recomputed later.
+
+Each pass records how long the CPU was thermally throttled and its peak
+temperature; `--cooldown C` waits for the CPU to cool to C °C before each pass.
 
 `compare` reports the median change per metric and flags it only when it is
 larger than both runs' spread (IQR across passes) and larger than 5 %.
@@ -26,6 +29,7 @@ import statistics as st
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,7 +49,9 @@ WARMUP_PASSES = 1
 CORPUS_MODE = "lossy"
 FLAG_PCT = 5.0
 ENV_FIELDS = ("cpu_model", "cpu_count", "torch_threads", "device", "power_profile",
-              "on_ac", "python", "torch")
+              "on_ac", "python", "torch", "decoder", "djxl", "cjxl")
+SETTINGS_FIELDS = ("model", "images", "corpus_mode", "warmup_passes")
+THROTTLE_WARN_PCT = 1.0
 
 
 # ---------------------------------------------------------------- environment
@@ -77,6 +83,110 @@ def _on_ac() -> bool | None:
     return None
 
 
+def _decoder() -> str:
+    """The backend `pixels.load_rgb` will use: pillow_jxl if importable, else djxl."""
+    try:
+        import pillow_jxl  # noqa: F401
+    except ImportError:
+        return "djxl"
+    from importlib.metadata import PackageNotFoundError, version
+    try:
+        return f"pillow_jxl {version('pillow-jxl-plugin')}"
+    except PackageNotFoundError:
+        return "pillow_jxl"
+
+
+def _tool_version(tool: str) -> str | None:
+    try:
+        out = subprocess.run([tool, "--version"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    lines = (out.stdout or out.stderr).splitlines()
+    return lines[0].strip() if lines else None
+
+
+# -------------------------------------------------------------------- thermal
+
+def throttle_ms() -> int | None:
+    """Total ms the CPU package has been thermally throttled since boot
+    (Linux x86 only), or None if unavailable."""
+    vals = []
+    for p in Path("/sys/devices/system/cpu").glob("cpu[0-9]*/thermal_throttle/package_throttle_total_time_ms"):
+        try:
+            vals.append(int(p.read_text()))
+        except (OSError, ValueError):
+            pass
+    return max(vals) if vals else None   # every core repeats its package's counter
+
+
+def cpu_temp_c() -> float | None:
+    """CPU package temperature in °C, or None if no sensor is found."""
+    for hw in Path("/sys/class/hwmon").glob("hwmon*"):
+        try:
+            name = (hw / "name").read_text().strip()
+        except OSError:
+            continue
+        if name in ("coretemp", "k10temp", "zenpower"):
+            try:
+                return int((hw / "temp1_input").read_text()) / 1000
+            except (OSError, ValueError):
+                pass
+    for tz in Path("/sys/class/thermal").glob("thermal_zone*"):
+        try:
+            if (tz / "type").read_text().strip() == "x86_pkg_temp":
+                return int((tz / "temp").read_text()) / 1000
+        except (OSError, ValueError):
+            pass
+    return None
+
+
+def wait_cool(target_c: float, timeout: float = 600, poll: float = 5) -> float:
+    """Sleep until the CPU is at or below `target_c`. Returns seconds waited.
+    Gives up (with a warning) after `timeout` s or if no sensor is found."""
+    t = cpu_temp_c()
+    if t is None:
+        print("warning: --cooldown ignored, CPU temperature unavailable", file=sys.stderr)
+        return 0
+    waited = 0
+    while t is not None and t > target_c:
+        if waited >= timeout:
+            print(f"warning: CPU still {t:.0f} °C after {waited:.0f} s, starting anyway",
+                  file=sys.stderr)
+            break
+        time.sleep(poll)
+        waited += poll
+        t = cpu_temp_c()
+    return waited
+
+
+class PeakTemp:
+    """Samples `cpu_temp_c` in a background thread; `.peak` after exit."""
+
+    def __init__(self, interval: float = 0.5):
+        self.interval, self.peak = interval, None
+        self._stop = threading.Event()
+
+    def _sample(self):
+        t = cpu_temp_c()
+        if t is not None and (self.peak is None or t > self.peak):
+            self.peak = t
+
+    def _loop(self):
+        while not self._stop.wait(self.interval):
+            self._sample()
+
+    def __enter__(self):
+        self._sample()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._thread.join()
+        self._sample()
+
+
 def environment(device: str, torch_mod) -> dict:
     import numpy
     dirty = _sh("git", "status", "--porcelain")
@@ -91,6 +201,8 @@ def environment(device: str, torch_mod) -> dict:
         "torch_threads": torch_mod.get_num_threads() if torch_mod else None,
         "device": device,
         "cjxl": cu.cjxl_version(),
+        "djxl": _tool_version(os.environ.get("DJXL", "djxl")),
+        "decoder": _decoder(),
         "power_profile": _sh("powerprofilesctl", "get"),
         "on_ac": _on_ac(),
     }
@@ -118,7 +230,8 @@ def _default_out(model: str) -> Path:
 
 
 def run(model: str, passes: int | None = None, device: str = "cpu", threads: int | None = None,
-        seed: int = 0, out: Path | None = None, images=None) -> Path:
+        seed: int = 0, out: Path | None = None, images=None,
+        cooldown: float | None = None) -> Path:
     images = cu.load_manifest() if images is None else images
     passes = passes or DEFAULT_PASSES[model]
     encoded = cu.encode_all(images, [CORPUS_MODE])  # not timed
@@ -150,14 +263,24 @@ def run(model: str, passes: int | None = None, device: str = "cpu", threads: int
         for i in range(passes):
             order = paths[:]
             random.Random(seed + i).shuffle(order)
-            w0 = time.perf_counter()
-            res = reorder_files(order, out_dir, model=m, min_benefit=0.0)
-            wall = time.perf_counter() - w0
-            result_passes.append({"index": i, "wall_s": wall, "files": [
+            waited = wait_cool(cooldown) if cooldown is not None else 0
+            th0 = throttle_ms()
+            with PeakTemp() as temp:
+                w0 = time.perf_counter()
+                res = reorder_files(order, out_dir, model=m, min_benefit=0.0)
+                wall = time.perf_counter() - w0
+            th1 = throttle_ms()
+            throttled = th1 - th0 if th0 is not None and th1 is not None else None
+            result_passes.append({
+                "index": i, "wall_s": wall, "throttled_ms": throttled,
+                "peak_temp_c": temp.peak, "cooldown_wait_s": waited, "files": [
                 {"name": r.path.name, "status": r.status.value if r.status else None,
                  "error": r.error, "num_groups": r.num_groups, "seconds": r.seconds,
                  "stages": r.stages} for r in res]})
-            print(f"pass {i + 1}/{passes}: {wall:.2f} s", file=sys.stderr)
+            extra = "" if temp.peak is None else f", peak {temp.peak:.0f} °C"
+            if throttled:
+                extra += f", throttled {throttled / 1000:.1f} s"
+            print(f"pass {i + 1}/{passes}: {wall:.2f} s{extra}", file=sys.stderr)
 
     result = {
         "schema": 1,
@@ -165,7 +288,7 @@ def run(model: str, passes: int | None = None, device: str = "cpu", threads: int
         "env": environment(device, torch_mod),
         "settings": {"model": model, "passes": passes, "seed": seed,
                      "corpus_mode": CORPUS_MODE, "min_benefit": 0.0,
-                     "warmup_passes": WARMUP_PASSES,
+                     "warmup_passes": WARMUP_PASSES, "cooldown_c": cooldown,
                      "images": len(images)},
         "startup_s": startup,
         "passes": result_passes,
@@ -203,6 +326,27 @@ def _iqr(xs: list[float]) -> float:
     return q[2] - q[0]
 
 
+def throttled_pct(result: dict) -> float | None:
+    """% of measured wall time the CPU was thermally throttled, or None if
+    the result has no throttle data."""
+    passes = measured_passes(result)
+    ms = [p.get("throttled_ms") for p in passes]
+    if any(m is None for m in ms):
+        return None
+    wall = sum(p["wall_s"] for p in passes)
+    return sum(ms) / 1000 / wall * 100 if wall else 0.0
+
+
+def _thermal_line(result: dict) -> str:
+    pct = throttled_pct(result)
+    peaks = [p["peak_temp_c"] for p in measured_passes(result) if p.get("peak_temp_c") is not None]
+    parts = []
+    if peaks:
+        parts.append(f"peak CPU {max(peaks):.0f} °C")
+    parts.append("throttling unknown" if pct is None else f"throttled {pct:.1f}% of measured time")
+    return "thermal: " + ", ".join(parts)
+
+
 def summary(result: dict) -> str:
     s = result["settings"]
     passes = measured_passes(result)
@@ -213,6 +357,7 @@ def summary(result: dict) -> str:
              f"startup (imports + model load): {result['startup_s']:.2f} s",
              f"pass 1 (cold folder run): {result['passes'][0]['wall_s']:.2f} s",
              f"median measured pass: {st.median(walls):.2f} s  (IQR {_iqr(walls):.2f} s)",
+             _thermal_line(result),
              "", "per-stage median of per-pass sums (measured passes):"]
     for name, xs in metric_series(result).items():
         if name != "total" and any(xs):
@@ -239,12 +384,22 @@ def compare(a: Path, b: Path) -> str:
     ra, rb = json.loads(Path(a).read_text()), json.loads(Path(b).read_text())
     diffs = [f"{k} ({ra['env'].get(k)} vs {rb['env'].get(k)})"
              for k in ENV_FIELDS if ra["env"].get(k) != rb["env"].get(k)]
-    if ra["settings"].get("model") != rb["settings"].get("model"):
-        diffs.append(f"model ({ra['settings'].get('model')} vs {rb['settings'].get('model')})")
+    diffs += [f"{k} ({ra['settings'].get(k)} vs {rb['settings'].get(k)})"
+              for k in SETTINGS_FIELDS if ra["settings"].get(k) != rb["settings"].get(k)]
 
     lines = []
     if diffs:
-        lines += ["WARNING: environments differ: " + ", ".join(diffs), ""]
+        lines.append("WARNING: environments differ: " + ", ".join(diffs))
+    for label, r in (("A", ra), ("B", rb)):
+        if r["env"].get("git_dirty"):
+            lines.append(f"WARNING: {label} was run with uncommitted changes "
+                         f"(commit {str(r['env'].get('git_commit'))[:7]} is not what ran)")
+        pct = throttled_pct(r)
+        if pct is not None and pct > THROTTLE_WARN_PCT:
+            lines.append(f"WARNING: {label} was CPU-throttled for {pct:.1f}% of measured time; "
+                         "its timings are inflated (try --cooldown, AC power, a cooler room)")
+    if lines:
+        lines.append("")
     lines += [f"A: {a}", f"B: {b}", "",
               f"{'metric':<14} | {'A median':>10} | {'B median':>10} | {'Δ%':>8} | verdict",
               "-" * 62]
@@ -275,15 +430,18 @@ def main(argv=None) -> int:
     r.add_argument("--threads", type=int, help="torch.set_num_threads (deepgaze)")
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("--out", type=Path)
+    r.add_argument("--cooldown", type=float, metavar="C",
+                   help="before each pass, wait (up to 10 min) until the CPU is at or below C °C")
     c = sub.add_parser("compare", help="compare two result files (A = before, B = after)")
     c.add_argument("a", type=Path)
     c.add_argument("b", type=Path)
     args = ap.parse_args(argv)
-    if not cu.tools_available():
-        print("error: cjxl and djxl must be on PATH", file=sys.stderr)
-        return 2
     if args.cmd == "run":
-        run(args.model, args.passes, args.device, args.threads, args.seed, args.out)
+        if not cu.tools_available():
+            print("error: cjxl and djxl must be on PATH", file=sys.stderr)
+            return 2
+        run(args.model, args.passes, args.device, args.threads, args.seed, args.out,
+            cooldown=args.cooldown)
     else:
         print(compare(args.a, args.b))
     return 0

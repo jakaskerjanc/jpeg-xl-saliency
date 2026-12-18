@@ -156,3 +156,115 @@ def test_compare_catches_uniform_15pct_slowdown_on_real_deepgaze_shape(perf, tmp
 
 def test_deepgaze_default_passes(perf):
     assert perf.DEFAULT_PASSES == {"deepgaze": 5, "fake": 10}
+
+
+# ---- review fix: decoder, settings and dirty-tree warnings ------------------
+
+def test_environment_records_decoder_and_djxl(perf):
+    env = perf.environment("cpu", None)
+    assert env["decoder"].split()[0] in ("pillow_jxl", "djxl")
+    assert "djxl" in env and "cjxl" in env
+    assert {"cjxl", "djxl", "decoder"} <= set(perf.ENV_FIELDS)
+
+
+def test_compare_warns_on_decoder_diff(perf, tmp_path):
+    rep = perf.compare(_result(tmp_path, "a", [10], env={"decoder": "djxl"}),
+                       _result(tmp_path, "b", [10], env={"decoder": "pillow_jxl 1.3"}))
+    assert "WARNING: environments differ: decoder" in rep
+
+
+def _edit(path, fn):
+    r = json.loads(path.read_text())
+    fn(r)
+    path.write_text(json.dumps(r))
+    return path
+
+
+def test_compare_warns_on_settings_diff(perf, tmp_path):
+    a = _edit(_result(tmp_path, "a", [10]), lambda r: r["settings"].update(images=25, corpus_mode="lossy"))
+    b = _edit(_result(tmp_path, "b", [10]), lambda r: r["settings"].update(images=3, corpus_mode="lossy"))
+    rep = perf.compare(a, b)
+    assert "images (25 vs 3)" in rep
+
+
+def test_compare_warns_on_dirty_tree(perf, tmp_path):
+    a = _result(tmp_path, "a", [10], env={"git_dirty": False})
+    b = _result(tmp_path, "b", [10], env={"git_dirty": True})
+    rep = perf.compare(a, b)
+    assert "WARNING: B was run with uncommitted changes" in rep
+    assert "A was run with uncommitted" not in rep
+
+
+def test_compare_does_not_need_cjxl(perf, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(perf.cu, "tools_available", lambda: False)
+    a, b = _result(tmp_path, "a", [10]), _result(tmp_path, "b", [10])
+    assert perf.main(["compare", str(a), str(b)]) == 0
+    assert perf.main(["run", "--model", "fake"]) == 2
+
+
+# ---- thermal ------------------------------------------------------------------
+
+def test_thermal_readers_return_number_or_none(perf):
+    for v in (perf.throttle_ms(), perf.cpu_temp_c()):
+        assert v is None or isinstance(v, (int, float))
+
+
+def _throttled(path, ms_per_pass, peak=95.0):
+    def fn(r):
+        for p in r["passes"]:
+            p["throttled_ms"] = ms_per_pass
+            p["peak_temp_c"] = peak
+    return _edit(path, fn)
+
+
+def test_compare_warns_when_throttled(perf, tmp_path):
+    a = _throttled(_result(tmp_path, "a", [10, 10, 10]), 0)
+    b = _throttled(_result(tmp_path, "b", [10, 10, 10]), 500)   # 5 % of 10 s
+    rep = perf.compare(a, b)
+    assert "WARNING: B was CPU-throttled for 5.0% of measured time" in rep
+    assert "A was CPU-throttled" not in rep
+
+
+def test_compare_no_throttle_warning_under_1pct_or_unknown(perf, tmp_path):
+    a = _throttled(_result(tmp_path, "a", [10, 10, 10]), 50)    # 0.5 %
+    b = _result(tmp_path, "b", [10, 10, 10])                    # old result: no field
+    assert "throttled" not in perf.compare(a, b)
+
+
+def test_wait_cool_waits_until_target(perf, monkeypatch):
+    temps = iter([80.0, 70.0, 59.0, 50.0])
+    sleeps = []
+    monkeypatch.setattr(perf, "cpu_temp_c", lambda: next(temps))
+    monkeypatch.setattr(perf.time, "sleep", sleeps.append)
+    waited = perf.wait_cool(60.0, timeout=600, poll=5)
+    assert sleeps == [5, 5] and waited == 10
+
+
+def test_wait_cool_gives_up_after_timeout(perf, monkeypatch, capsys):
+    monkeypatch.setattr(perf, "cpu_temp_c", lambda: 90.0)
+    monkeypatch.setattr(perf.time, "sleep", lambda s: None)
+    assert perf.wait_cool(60.0, timeout=20, poll=5) == 20
+    assert "still 90" in capsys.readouterr().err
+
+
+def test_wait_cool_without_sensor_warns_and_returns(perf, monkeypatch, capsys):
+    monkeypatch.setattr(perf, "cpu_temp_c", lambda: None)
+    monkeypatch.setattr(perf.time, "sleep", lambda s: pytest.fail("should not sleep"))
+    assert perf.wait_cool(60.0) == 0
+    assert "temperature unavailable" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not cu.tools_available(), reason="needs cjxl and djxl")
+def test_run_records_thermal_and_cooldown(perf, tmp_path, monkeypatch):
+    ticks = iter(range(0, 10_000, 100))
+    monkeypatch.setattr(perf, "throttle_ms", lambda: next(ticks))
+    monkeypatch.setattr(perf, "cpu_temp_c", lambda: 55.0)
+    small = min((i for i in cu.load_manifest() if cu.expected_reorderable(i, "lossy")),
+                key=lambda i: i.width * i.height)
+    out = perf.run("fake", passes=2, out=tmp_path / "r.json", images=[small], cooldown=60.0)
+    r = json.loads(out.read_text())
+    assert r["settings"]["cooldown_c"] == 60.0
+    for p in r["passes"]:
+        assert p["throttled_ms"] == 100
+        assert p["peak_temp_c"] == 55.0
+        assert p["cooldown_wait_s"] == 0
