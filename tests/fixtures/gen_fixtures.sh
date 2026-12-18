@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate JXL test fixtures. Requires libjxl >=0.12 cjxl/djxl.
+# Regenerate JXL test fixtures. Requires libjxl >=0.13 cjxl/djxl.
 #
 # Usage:
 #   CJXL=/path/to/cjxl SRC=/path/to/2048px_image.jpg bash tests/fixtures/gen_fixtures.sh

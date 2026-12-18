@@ -12,6 +12,9 @@ applies it to the codestream safely.
 
 ## Build
 
+Requires Python >= 3.11 (3.9/3.10 are end-of-life) and a Rust toolchain.
+PyO3 0.30 supports current CPython releases, including 3.15.
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install maturin
