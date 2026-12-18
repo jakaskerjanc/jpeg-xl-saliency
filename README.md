@@ -149,7 +149,7 @@ VIRTUAL_ENV=.venv uv pip install maturin pytest -e '.[deepgaze]'
 |---|---|---|
 | `.venv/bin/python -m pytest` | unit + integration tests, incl. corpus manifest checks | ~1 min |
 | `.venv/bin/python -m pytest -m corpus` | end-to-end lossless test on the real-world corpus | ~4.5 min (first run ~10 min more, encoding) |
-| `PYO3_PYTHON=.venv/bin/python cargo test --features testutil` | Rust unit + round-trip tests (jxl-oxide oracle) | ~3 min |
+| `PYO3_PYTHON=$PWD/.venv/bin/python cargo test --features testutil` | Rust unit + round-trip tests (jxl-oxide oracle) | ~3 min |
 
 The **corpus test** (`python/tests/test_corpus.py`) takes the 25 photos in
 `tests/corpus/` (see its README: sizes from 200×150 to 45 MP, panoramas, tall
