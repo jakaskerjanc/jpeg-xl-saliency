@@ -60,7 +60,9 @@ def reorder_files(paths: Sequence[Path], out_dir: Path, *, model: SaliencyModel,
                 p, out, model=model, min_benefit=min_benefit, top_k=top_k,
                 dump_map=None if dump_dir is None else Path(dump_dir) / f"{p.stem}.png",
                 timings=stages)
-            if res.status is Status.NOT_REORDERABLE and not out.exists():
+            if res.status is Status.NOT_REORDERABLE:
+                # Always (re)write: an existing file may be stale output from
+                # an earlier run into the same folder.
                 shutil.copyfile(p, out)
             r = FileResult(p, res.status, None, res.num_groups, res.benefit,
                            time.perf_counter() - t0, stages)

@@ -144,3 +144,17 @@ def test_reorder_files_keeps_given_order(mixed, tmp_path):
     paths = [mixed / "bad.jxl", mixed / "a.jxl"]
     res = reorder_files(paths, tmp_path / "out", model=CountingModel())
     assert [r.path for r in res] == paths
+
+
+def test_rerun_into_existing_output_replaces_stale_copies(tmp_path):
+    """Re-running into an output folder from an earlier run must not keep a
+    stale file for an input that is (now) not reorderable."""
+    d = tmp_path / "in"
+    d.mkdir()
+    shutil.copy(SINGLE, d / "b.jxl")
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "b.jxl").write_bytes(b"stale output from an earlier run")
+    (r,) = reorder_folder(d, out, model=CountingModel())
+    assert r.status is Status.NOT_REORDERABLE
+    assert (out / "b.jxl").read_bytes() == SINGLE.read_bytes()
