@@ -306,26 +306,37 @@ pub fn write_u32_toc(w: &mut BitWriter, value: u64) {
 /// libjxl/cjxl's own bytes — only `jxl_coding::Decoder::parse` +
 /// `jxl_coding::read_permutation`'s *acceptance* of it, which
 /// `permutation_oracle_roundtrip` below verifies directly against those
-/// real, unmodified crates for sizes up to 67 (the real fixture's section
-/// count).
+/// real, unmodified crates (`large_permutations_roundtrip` covers the
+/// hybrid code used past 1023 elements).
 ///
-/// Capped at `l <= 10` (permutations up to `2^10 - 1 = 1023` elements):
-/// `prefix::Histogram`'s single-level table is only guaranteed (by
-/// `MAX_TOPLEVEL_BITS = 10` in `prefix.rs`) to hold a uniform-length code
-/// without falling back to second-level (nested) table entries, which this
-/// encoder does not implement. This crate's fixtures top out at 67
-/// sections, nowhere near the limit.
+/// The uniform code is capped at `l <= 10` (permutations up to
+/// `2^10 - 1 = 1023` elements): `prefix::Histogram`'s single-level table is
+/// only guaranteed (by `MAX_TOPLEVEL_BITS = 10` in `prefix.rs`) to hold a
+/// uniform-length code without falling back to second-level (nested) table
+/// entries. Larger permutations use a hybrid-uint code instead (see
+/// [`write_permutation_hybrid`]), which only ever needs a 5-bit uniform
+/// code for its tokens, so there is no size limit overall.
 pub fn lehmer_encode(perm: &[u32]) -> Vec<u32> {
+    // Each code is p minus how many smaller values were already used,
+    // counted with a Fenwick tree: O(n log n), so frames with tens of
+    // thousands of sections stay cheap.
     let n = perm.len();
-    let mut remaining: Vec<u32> = (0..n as u32).collect();
+    let mut used = vec![0u32; n + 1];
     let mut lehmer = Vec::with_capacity(n);
     for &p in perm {
-        let idx = remaining
-            .iter()
-            .position(|&x| x == p)
-            .expect("lehmer_encode: perm must be a permutation of 0..perm.len()");
-        lehmer.push(idx as u32);
-        remaining.remove(idx);
+        assert!((p as usize) < n, "lehmer_encode: perm must be a permutation of 0..perm.len()");
+        let mut smaller_used = 0u32;
+        let mut i = p as usize;
+        while i > 0 {
+            smaller_used += used[i];
+            i &= i - 1;
+        }
+        lehmer.push(p - smaller_used);
+        let mut i = p as usize + 1;
+        while i <= n {
+            used[i] += 1;
+            i += i & i.wrapping_neg();
+        }
     }
     lehmer
 }
@@ -389,33 +400,11 @@ fn write_integer_config(w: &mut BitWriter, l: u32) {
 }
 
 /// Largest split-exponent `l` [`write_uniform_histogram`] supports without
-/// needing a second-level (nested) prefix-code table — see the module doc's
-/// "Capped at l <= 10" paragraph (`prefix::Histogram`'s single-level table
-/// is only guaranteed by `MAX_TOPLEVEL_BITS = 10` in `jxl-coding`'s
-/// `prefix.rs`). [`max_encodable_sections`]/[`sections_encodable`] derive
-/// the corresponding permutation-length bound from this single constant so
-/// the encoder's real limit and the caller-facing guard never drift apart.
+/// needing a second-level (nested) prefix-code table (`prefix::Histogram`'s
+/// single-level table is only guaranteed by `MAX_TOPLEVEL_BITS = 10` in
+/// `jxl-coding`'s `prefix.rs`). Past it, [`write_permutation`] switches to
+/// [`write_permutation_hybrid`].
 const MAX_L: u32 = 10;
-
-/// Largest permutation length (`m = perm.len() - skip` in
-/// [`write_permutation`]) this encoder can write without panicking:
-/// `l = bits_needed(m)` is the smallest `l` with `2^l > m` (see
-/// [`bits_needed`]), so `l <= MAX_L` holds iff `m <= 2^MAX_L - 1`.
-///
-/// `reorder_codestream` always calls `write_permutation` with `skip = 0`,
-/// so for that caller `m` is exactly `num_sections`; this is also the bound
-/// `num_hf_groups`/`reorder_codestream`'s guard use to decide "not
-/// reorderable" (see `src/reorder.rs::check_sections_encodable` and
-/// `src/lib.rs::num_hf_groups`).
-pub fn max_encodable_sections() -> usize {
-    (1usize << MAX_L) - 1
-}
-
-/// Whether [`write_permutation`] can encode a permutation of length `n`
-/// with `skip = 0` without panicking. See [`max_encodable_sections`].
-pub fn sections_encodable(n: usize) -> bool {
-    n <= max_encodable_sections()
-}
 
 /// Writes the one prefix-code histogram (cluster 0) this encoder ever
 /// emits: a uniform code length `l` over `2^l` symbols. See the module doc
@@ -471,51 +460,95 @@ fn write_token(w: &mut BitWriter, l: u32, value: u32) {
 /// Writes a full TOC permutation section: an LZ77-disabled, single-cluster,
 /// prefix-coded `jxl_coding::Decoder` configuration (see the module doc),
 /// followed by `end` (`= perm.len() - skip`) and `perm.len() - skip` Lehmer
-/// varints — always the *full* remaining permutation (`end` is never
+/// values — always the *full* remaining permutation (`end` is never
 /// shortened to omit an already-sorted tail; simplest-correct, not
 /// smallest-output).
+///
+/// Up to [`MAX_L`] bits per value (permutations of at most 1023 elements)
+/// this uses the uniform code described in the module doc, which is the
+/// smallest option there. Larger permutations use [`write_permutation_hybrid`],
+/// which has no size limit.
 ///
 /// `perm` must be a permutation of `0..perm.len()` whose first `skip`
 /// entries are the identity (`perm[i] == i` for `i < skip`) — the same
 /// contract `jxl_coding::read_permutation(_, _, size, skip)` reconstructs
 /// on the read side.
 pub fn write_permutation(w: &mut BitWriter, perm: &[u32], skip: usize) {
-    let n = perm.len();
-    let m = n - skip;
+    let m = perm.len() - skip;
+    if bits_needed(m as u32) <= MAX_L {
+        write_permutation_uniform(w, perm, skip);
+    } else {
+        write_permutation_hybrid(w, perm, skip);
+    }
+}
 
+/// Lehmer codes of `perm[skip..]`, after checking `write_permutation`'s
+/// precondition.
+fn lehmer_tail(perm: &[u32], skip: usize) -> Vec<u32> {
     debug_assert!(
         perm[..skip].iter().enumerate().all(|(i, &v)| v == i as u32),
         "write_permutation: perm[..skip] must be the identity [0, 1, ..., skip - 1] \
          (the same precondition jxl_coding::read_permutation's caller must uphold)"
     );
-
-    // Lehmer-encode perm[skip..], shifted down by `skip` so it's a
-    // permutation of 0..m. lehmer_encode's Lehmer indices are shift-
-    // invariant (they depend only on relative order, not value), so this
-    // shift doesn't change the resulting codes; it just lets us reuse the
-    // 0-based lehmer_encode.
+    // Shifted down by `skip` so it's a permutation of 0..m. Lehmer codes
+    // depend only on relative order, so the shift doesn't change them.
     let shifted: Vec<u32> = perm[skip..].iter().map(|&v| v - skip as u32).collect();
-    let lehmer = lehmer_encode(&shifted);
-    debug_assert_eq!(lehmer.len(), m);
+    lehmer_encode(&shifted)
+}
 
-    let l = bits_needed(m as u32);
-
+/// LZ77 off, all 8 contexts on cluster 0, prefix codes (not ANS).
+fn write_coder_header(w: &mut BitWriter) {
     w.write_bits(0, 1); // LZ77 disabled
-
     // read_clusters(num_dist=8): simple dist, nbits=0 -> all 8 contexts to
     // cluster 0.
     w.write_bits(1, 1);
     w.write_bits(0, 2);
-    // (nbits=0: zero bits per context, nothing more to write for the map)
-
     w.write_bits(1, 1); // use_prefix_code = true
+}
 
+/// The uniform code: hybrid-uint `split_exponent = l` (every value is a
+/// token of its own) and a uniform `l`-bit prefix code over `2^l` symbols.
+fn write_permutation_uniform(w: &mut BitWriter, perm: &[u32], skip: usize) {
+    let lehmer = lehmer_tail(perm, skip);
+    let m = lehmer.len();
+    let l = bits_needed(m as u32);
+    write_coder_header(w);
     write_integer_config(w, l);
     write_uniform_histogram(w, l);
-
     write_token(w, l, m as u32); // end
     for &lv in &lehmer {
         write_token(w, l, lv);
+    }
+}
+
+/// Bits per token in [`write_permutation_hybrid`]: 32 symbols cover tokens
+/// 0..=31, i.e. every value below 2^31.
+const HYBRID_TOKEN_BITS: u32 = 5;
+
+/// The unlimited code, after jxltran: hybrid-uint `split_exponent = 0`,
+/// `msb_in_token = lsb_in_token = 0`. A value `v >= 1` becomes token
+/// `1 + floor(log2 v)` followed by its `floor(log2 v)` low bits raw; `0` is
+/// token 0. Tokens go through the same uniform prefix code as above, at
+/// [`HYBRID_TOKEN_BITS`] bits each. Costs `5 + floor(log2 v)` bits per
+/// value, more than the uniform code, so it is only used past its limit.
+pub(crate) fn write_permutation_hybrid(w: &mut BitWriter, perm: &[u32], skip: usize) {
+    let lehmer = lehmer_tail(perm, skip);
+    write_coder_header(w);
+    write_integer_config(w, 0);
+    write_uniform_histogram(w, HYBRID_TOKEN_BITS);
+    write_hybrid_value(w, lehmer.len() as u32); // end
+    for &lv in &lehmer {
+        write_hybrid_value(w, lv);
+    }
+}
+
+fn write_hybrid_value(w: &mut BitWriter, v: u32) {
+    if v == 0 {
+        write_token(w, HYBRID_TOKEN_BITS, 0);
+    } else {
+        let n = 31 - v.leading_zeros(); // floor(log2 v)
+        write_token(w, HYBRID_TOKEN_BITS, 1 + n);
+        w.write_bits(v - (1 << n), n as usize);
     }
 }
 
@@ -535,47 +568,83 @@ mod tests {
         }
     }
 
-    /// I1 (final-review fix wave): the boundary `max_encodable_sections`
-    /// reports must exactly match what `write_permutation` actually
-    /// tolerates — encodable at the max, panicking one past it. This is the
-    /// single source of truth `reorder_codestream`'s guard and
-    /// `num_hf_groups` both key off (see `src/reorder.rs`,
-    /// `src/lib.rs::num_hf_groups`), so a drift here would silently reopen
-    /// the "large frames panic instead of degrading" bug.
-    #[test]
-    fn sections_encodable_boundary() {
-        let max = max_encodable_sections();
-        assert_eq!(max, 1023, "derived from l <= 10 => m <= 2^10 - 1");
-        assert!(sections_encodable(max));
-        assert!(!sections_encodable(max + 1));
+    /// Decodes `bytes` with the real `jxl_coding` decoder (the oracle used
+    /// by every permutation test here) and checks it gives back `perm`.
+    fn assert_oracle_decodes(bytes: &[u8], perm: &[u32], skip: usize) {
+        use jxl_bitstream::Bitstream;
+        let n = perm.len();
+        let mut bs = Bitstream::new(bytes);
+        let mut dec = jxl_coding::Decoder::parse(&mut bs, 8)
+            .unwrap_or_else(|e| panic!("Decoder::parse failed for perm len {n}: {e}"));
+        let got = jxl_coding::read_permutation(&mut bs, &mut dec, n as u32, skip as u32)
+            .unwrap_or_else(|e| panic!("read_permutation failed for perm len {n}: {e}"));
+        let got: Vec<u32> = got.into_iter().map(|x| x as u32).collect();
+        assert!(got == perm, "round-trip mismatch for perm len {n} skip {skip}");
     }
 
-    /// Confirms the boundary isn't just a documentation claim: encoding a
-    /// permutation of exactly `max_encodable_sections()` elements succeeds,
-    /// while one element past it panics inside `write_uniform_histogram`'s
-    /// `l <= MAX_L` assert -- exactly the panic `reorder_codestream`'s I1
-    /// guard (`check_sections_encodable`, tested in `src/reorder.rs`) exists
-    /// to make unreachable in the public API. A real >1023-section
-    /// codestream isn't cheaply constructible as a committed test fixture
-    /// (it would need an image with over a thousand 256px HF groups, i.e.
-    /// tens of thousands of pixels per side), so this exercises
-    /// `write_permutation` directly at the boundary instead.
-    #[test]
-    fn write_permutation_at_max_succeeds() {
-        let n = max_encodable_sections();
-        let perm: Vec<u32> = (0..n as u32).rev().collect();
-        let mut w = BitWriter::new();
-        write_permutation(&mut w, &perm, 0); // must not panic
-        assert!(!w.finish().is_empty());
+    fn xorshift_shuffle(n: usize, mut state: u32) -> Vec<u32> {
+        let mut perm: Vec<u32> = (0..n as u32).collect();
+        for i in (1..n).rev() {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            perm.swap(i, state as usize % (i + 1));
+        }
+        perm
     }
 
+    /// Permutations past 1023 sections (the old limit of the uniform
+    /// prefix code) must encode and decode: large and progressive images
+    /// used to be passed through unreordered.
     #[test]
-    #[should_panic(expected = "permutation too large for this encoder")]
-    fn write_permutation_past_max_panics() {
-        let n = max_encodable_sections() + 1;
-        let perm: Vec<u32> = (0..n as u32).collect();
+    fn large_permutations_roundtrip() {
+        for &n in &[1023usize, 1024, 1265, 4096, 50_000] {
+            for perm in [(0..n as u32).rev().collect::<Vec<_>>(), xorshift_shuffle(n, 0x9e37_79b9)] {
+                let mut w = BitWriter::new();
+                write_permutation(&mut w, &perm, 0);
+                assert_oracle_decodes(&w.finish(), &perm, 0);
+            }
+        }
+        // skip > 0 on the large path.
+        let mut perm: Vec<u32> = (0..3).collect();
+        perm.extend((3..3000u32).rev());
         let mut w = BitWriter::new();
-        write_permutation(&mut w, &perm, 0);
+        write_permutation(&mut w, &perm, 3);
+        assert_oracle_decodes(&w.finish(), &perm, 3);
+    }
+
+    /// Sizes the uniform code handles keep using it: it is smaller there
+    /// (fixed `l` bits per value vs a 5-bit token plus raw bits).
+    #[test]
+    fn small_permutations_keep_the_compact_encoding() {
+        for &n in &[67usize, 500, 1023] {
+            let perm: Vec<u32> = (0..n as u32).rev().collect();
+            let mut chosen = BitWriter::new();
+            write_permutation(&mut chosen, &perm, 0);
+            let mut hybrid = BitWriter::new();
+            write_permutation_hybrid(&mut hybrid, &perm, 0);
+            assert!(chosen.finish().len() < hybrid.finish().len(), "n = {n}");
+        }
+    }
+
+    /// The O(n log n) Lehmer encoder matches the definition (index of each
+    /// element among those not yet used).
+    #[test]
+    fn lehmer_encode_matches_naive() {
+        fn naive(perm: &[u32]) -> Vec<u32> {
+            let mut remaining: Vec<u32> = (0..perm.len() as u32).collect();
+            perm.iter()
+                .map(|p| {
+                    let i = remaining.iter().position(|x| x == p).unwrap();
+                    remaining.remove(i);
+                    i as u32
+                })
+                .collect()
+        }
+        for &n in &[1usize, 2, 7, 64, 1000] {
+            let perm = xorshift_shuffle(n, 0x2545_f491 ^ n as u32);
+            assert_eq!(lehmer_encode(&perm), naive(&perm), "n = {n}");
+        }
     }
 
     #[test]

@@ -15,17 +15,8 @@ fn version() -> String {
 }
 
 /// Number of high-frequency (VarDCT) groups in `data`, or `1` if the input
-/// is a single-section frame, uses an unsupported structure, has more
-/// sections than the TOC permutation encoder can represent (see
-/// `toc::max_encodable_sections`, I1), or otherwise fails to parse. `1`
-/// means "not reorderable" — never panics or raises.
-///
-/// This applies the same `toc::sections_encodable` bound
-/// `reorder::reorder_codestream` guards against, so the two functions never
-/// disagree about whether a frame is reorderable (I1 final-review fix: a
-/// frame that `num_hf_groups` reported as reorderable but that
-/// `reorder_codestream` could only fail on used to reach this via a caught
-/// panic instead of a clean `Err`).
+/// is a single-section frame, uses an unsupported structure, or otherwise
+/// fails to parse. `1` means "not reorderable" — never panics or raises.
 #[pyfunction]
 fn num_hf_groups(data: &[u8]) -> usize {
     // A malformed container can hit an `assert!` inside
@@ -40,13 +31,7 @@ fn num_hf_groups(data: &[u8]) -> usize {
     std::panic::set_hook(Box::new(|_| {}));
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let (codestream, _wrapping) = container::to_codestream(data);
-        headers::parse(&codestream).map(|st| {
-            if toc::sections_encodable(st.num_sections) {
-                st.num_groups
-            } else {
-                1
-            }
-        })
+        headers::parse(&codestream).map(|st| st.num_groups)
     }));
     std::panic::set_hook(prev_hook);
     match result {

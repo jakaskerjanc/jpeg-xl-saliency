@@ -83,12 +83,11 @@ def test_fake_model_memoised(smallest):
 # test_orientation.py::test_rotated_file_prioritises_displayed_region.
 
 
-def test_expected_reorderable_respects_section_limit(images):
-    """The TOC permutation encoder caps a frame at 1023 sections
-    (2 + DC groups + groups × passes). cjxl -p writes 3 passes, so large
-    progressive images exceed it and are (correctly) passed through."""
+def test_large_progressive_images_are_reorderable(images):
+    """The TOC permutation encoder has no section limit (it used to stop at
+    1023, so cjxl -p images over ~25 MP were passed through). Image 25 in
+    progressive mode has 1265 sections (2 + DC groups + groups × 3 passes)."""
     by = {i.file.name[:2]: i for i in images}
     assert cu.expected_sections(by["17"], "progressive") == 2 + 6 + 234 * 3
-    assert cu.expected_reorderable(by["17"], "progressive") is True   # 710 sections
-    assert cu.expected_reorderable(by["25"], "progressive") is False  # 1265 sections
-    assert cu.expected_reorderable(by["23"], "lossy") is True         # 743 sections
+    assert cu.expected_sections(by["25"], "progressive") == 1265
+    assert cu.expected_reorderable(by["25"], "progressive") is True
