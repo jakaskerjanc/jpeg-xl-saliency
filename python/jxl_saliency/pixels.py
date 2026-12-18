@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-import os
-import subprocess
-import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -22,24 +19,5 @@ def load_rgb(path) -> tuple[np.ndarray, int, int]:
 
 
 def _load_jxl(path: Path) -> np.ndarray:
-    try:
-        import pillow_jxl  # noqa: F401  (registers .jxl with Pillow on import)
-        return np.asarray(Image.open(path).convert("RGB"), dtype=np.uint8)
-    except ImportError:
-        pass
-    djxl = os.environ.get("DJXL", "djxl")
-    with tempfile.TemporaryDirectory() as td:
-        out = Path(td) / "out.png"
-        try:
-            proc = subprocess.run([djxl, str(path), str(out)], capture_output=True, text=True)
-        except FileNotFoundError as e:
-            raise RuntimeError(
-                f"could not decode {path} with '{djxl}'. Install the JXL extra "
-                f"(pip install 'jxl-saliency[jxl]') or a libjxl >=0.13 djxl.\n{e}"
-            ) from e
-        if proc.returncode != 0 or not out.exists():
-            raise RuntimeError(
-                f"could not decode {path} with '{djxl}'. Install the JXL extra "
-                f"(pip install 'jxl-saliency[jxl]') or a libjxl >=0.13 djxl.\n{proc.stderr}"
-            )
-        return np.asarray(Image.open(out).convert("RGB"), dtype=np.uint8)
+    import pillow_jxl  # noqa: F401  (registers .jxl with Pillow on import)
+    return np.asarray(Image.open(path).convert("RGB"), dtype=np.uint8)

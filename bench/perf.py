@@ -86,16 +86,10 @@ def _on_ac() -> bool | None:
 
 
 def _decoder() -> str:
-    """The backend `pixels.load_rgb` will use: pillow_jxl if importable, else djxl."""
-    try:
-        import pillow_jxl  # noqa: F401
-    except ImportError:
-        return "djxl"
-    from importlib.metadata import PackageNotFoundError, version
-    try:
-        return f"pillow_jxl {version('pillow-jxl-plugin')}"
-    except PackageNotFoundError:
-        return "pillow_jxl"
+    """The backend `pixels.load_rgb` uses. Results recorded before pillow-jxl-plugin
+    became required may say "djxl"; `compare` warns when two runs differ."""
+    from importlib.metadata import version
+    return f"pillow_jxl {version('pillow-jxl-plugin')}"
 
 
 def _tool_version(tool: str) -> str | None:

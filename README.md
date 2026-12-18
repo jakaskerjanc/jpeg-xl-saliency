@@ -14,6 +14,9 @@ applies it to the codestream safely.
 
 Requires Python >= 3.11 (3.9/3.10 are end-of-life) and a Rust toolchain.
 PyO3 0.30 supports current CPython releases, including 3.15.
+Pixels are decoded with `pillow-jxl-plugin`, which installs from wheels on
+CPython 3.11–3.14 (Linux, macOS, Windows); on 3.15 pip builds it from source,
+which also needs CMake and a C++ compiler and takes a few minutes.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
