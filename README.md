@@ -45,6 +45,21 @@ open("reordered.jxl", "wb").write(out)
 `jxl_saliency.reorder(data: bytes, order: list[int]) -> bytes` and
 `jxl_saliency.num_hf_groups(data: bytes) -> int` are the full public API.
 
+## Command line
+
+```bash
+jxl-saliency in.jxl out.jxl            # one file
+jxl-saliency photos/ photos-reordered/ # every .jxl in a folder, one model load
+```
+
+Folder mode loads DeepGaze once, prints one line per file and a summary,
+copies files it cannot (or need not) reorder unchanged so the output folder is
+complete, and exits 1 if any file failed. It does not recurse into subfolders
+and refuses to write into the input folder. `--reorderable-check` and
+`--dump-map` (a folder in folder mode) accept folders too. Rotated images
+(EXIF/JXL orientation) are handled: the saliency map is mapped back onto the
+coded group grid before ranking.
+
 ## The lossless guarantee
 
 `decode(reorder(f, order)) == decode(f)`, pixel-for-pixel, for any valid
@@ -93,7 +108,10 @@ touches pixel/entropy-coded data.
   the fixed `LfGlobal`/`HfGlobal` sections, i.e. an extremely large image --
   is treated as not reorderable: `num_hf_groups` returns 1 and `reorder`
   passes the input through unchanged, exactly like any other unsupported
-  structure. No currently-realistic image size hits this limit.
+  structure. Sections are `2 + DC groups + HF groups × passes`, so the
+  limit is reached at roughly 64 MP for a single-pass file but already at
+  roughly 25 MP for a progressive one (`cjxl -p` writes 3 passes); the
+  corpus test (`pytest -m corpus`) exercises both sides of it.
 - **Lossless-JPEG-transcoded JXL loses its reconstruction box on reorder.**
   A JXL produced by transcoding a JPEG (`cjxl --lossless_jpeg=1` or
   equivalent) carries a `jbrd` box with the data needed to reconstruct the
@@ -112,3 +130,57 @@ touches pixel/entropy-coded data.
   falling back to the pass-through behavior described above. This crate
   does not set `panic = "abort"` anywhere and depends on callers not doing
   so either.
+
+## Testing
+
+Development uses a Python 3.13 virtualenv (the system Python may be newer than
+the PyO3 version on this branch supports):
+
+```bash
+uv venv -p 3.13 .venv
+VIRTUAL_ENV=.venv uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+VIRTUAL_ENV=.venv uv pip install maturin pytest -e '.[deepgaze]'
+```
+
+| Command | What it runs | Time |
+|---|---|---|
+| `.venv/bin/python -m pytest` | unit + integration tests, incl. corpus manifest checks | ~1 min |
+| `.venv/bin/python -m pytest -m corpus` | end-to-end lossless test on the real-world corpus | ~4.5 min (first run ~10 min more, encoding) |
+| `PYO3_PYTHON=.venv/bin/python cargo test --features testutil` | Rust unit + round-trip tests (jxl-oxide oracle) | ~3 min |
+
+The **corpus test** (`python/tests/test_corpus.py`) takes the 25 photos in
+`tests/corpus/` (see its README: sizes from 200×150 to 45 MP, panoramas, tall
+images, group-boundary and odd sizes, grayscale, EXIF-rotated, a 17 MB
+original), encodes each with `cjxl` in six modes (lossy, bare codestream,
+center-first, progressive, lossless, JPEG recompression), reorders every
+reorderable file with reversed, shuffled and saliency orders, decodes with
+`djxl` and requires identical pixels. Files that are not reorderable must come
+back byte-identical, and whether a file *should* be reorderable is computed up
+front, so a silent pass-through cannot pass. Encodes are cached in
+`tests/corpus/.cache/` (keyed by image, flags and `cjxl` version). Needs
+`cjxl`/`djxl` (libjxl ≥ 0.12) on `PATH`.
+
+## Benchmarking
+
+```bash
+.venv/bin/python bench/perf.py run --model fake       # ~5 min, 10 passes
+.venv/bin/python bench/perf.py run --model deepgaze   # ~10 min, 3 passes
+.venv/bin/python bench/perf.py compare before.json after.json
+```
+
+`run` processes the corpus the way a user processes a folder — one model load,
+then every image once per pass, in a shuffled order each pass — through the same
+code as the CLI's folder mode. `--model fake` replaces DeepGaze with an instant
+stand-in so everything *except* the model is measured; `--model deepgaze` is
+the real end-to-end cost. Results (raw per-file, per-stage timings plus the
+machine, power profile and git commit) go to `bench/results/` (gitignored —
+copy a file elsewhere to keep it as a baseline).
+
+`compare A B` prints the median per pass and per stage for both runs and marks a
+change `slower`/`faster` only if it exceeds both runs' spread (inter-quartile
+range across passes) **and** 5 %. It warns when the two runs came from different
+machines, power profiles, thread counts, Python or torch versions.
+
+For a fair before/after comparison: same machine, plugged in, same power
+profile, same `.venv` (same Python and torch); between the two runs only rebuild
+the extension (`maturin develop`) or check out the other commit.
