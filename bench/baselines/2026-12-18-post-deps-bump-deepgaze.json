@@ -1,0 +1,2143 @@
+{
+ "schema": 1,
+ "created_utc": "2026-12-18T17:28:57+00:00",
+ "env": {
+  "git_commit": "24f00ccbe331df5582e61d74fe6fe69f34fe5666",
+  "git_dirty": false,
+  "cpu_model": "Intel(R) Core(TM) i7-6700HQ CPU @ 2.60GHz",
+  "cpu_count": 8,
+  "python": "3.13.15",
+  "numpy": "2.5.5",
+  "torch": "2.16.0+cpu",
+  "torch_threads": 4,
+  "device": "cpu",
+  "cjxl": "cjxl v0.13.0 5a7da8344 [_AVX2_,SSE4,SSE2] {GNU 16.2.1}",
+  "djxl": "djxl v0.13.0 5a7da8344 [_AVX2_,SSE4,SSE2] {GNU 16.2.1}",
+  "decoder": "pillow_jxl 1.3.8",
+  "power_profile": "performance",
+  "on_ac": true
+ },
+ "settings": {
+  "model": "deepgaze",
+  "passes": 5,
+  "seed": 0,
+  "corpus_mode": "lossy",
+  "min_benefit": 0.0,
+  "warmup_passes": 1,
+  "cooldown_c": 65.0,
+  "images": 25
+ },
+ "startup_s": 4.918026863000705,
+ "passes": [
+  {
+   "index": 0,
+   "wall_s": 76.38974673001212,
+   "throttled_ms": 1635,
+   "peak_temp_c": 91.0,
+   "cooldown_wait_s": 5,
+   "files": [
+    {
+     "name": "15-kitt-peak-national-observatory-beneath-s.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 165,
+     "seconds": 4.481630248992587,
+     "stages": {
+      "read": 0.0009765640133991838,
+      "num_groups": 0.0006995329895289615,
+      "decode_pixels": 0.16865157999563962,
+      "predict": 4.19506367300346,
+      "rank": 0.11223358499410097,
+      "benefit": 5.28499367646873e-06,
+      "reorder": 0.0021385419968282804,
+      "write": 0.0012545510107884184
+     }
+    },
+    {
+     "name": "01-scaeva-pyrastri-dorsal.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.0002655300049809739,
+     "stages": {
+      "read": 8.721700578462332e-05,
+      "num_groups": 2.0634994143620133e-05
+     }
+    },
+    {
+     "name": "24-sunrise-from-grand-canyon-village-8349-5.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 4.646148708008695,
+     "stages": {
+      "read": 7.757500861771405e-05,
+      "num_groups": 2.1226005628705025e-05,
+      "decode_pixels": 0.014011923005455174,
+      "predict": 4.630166906004888,
+      "rank": 0.00137979700230062,
+      "benefit": 6.387010216712952e-06,
+      "reorder": 0.00015250200522132218,
+      "write": 0.00020601300639100373
+     }
+    },
+    {
+     "name": "19-saint-martin-church-in-naucelle-16.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 44,
+     "seconds": 3.1127057539997622,
+     "stages": {
+      "read": 0.00018848699983209372,
+      "num_groups": 7.199299579951912e-05,
+      "decode_pixels": 0.04946279899741057,
+      "predict": 3.049913454990019,
+      "rank": 0.012021249000099488,
+      "benefit": 6.429996574297547e-06,
+      "reorder": 0.00037967499520163983,
+      "write": 0.00043868599459528923
+     }
+    },
+    {
+     "name": "07-kruidsbladgentiaan-star-gentian-gentiana.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.4925031190068694,
+     "stages": {
+      "read": 6.736601062584668e-05,
+      "num_groups": 1.725800393614918e-05,
+      "decode_pixels": 0.007966834004037082,
+      "predict": 1.483956420008326,
+      "rank": 0.0002444709971314296,
+      "benefit": 3.7629943108186126e-06,
+      "reorder": 4.0140002965927124e-05,
+      "write": 0.00011455800267867744
+     }
+    },
+    {
+     "name": "06-yellow-mongoose-kgalagadi-national-park.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 6,
+     "seconds": 2.325472707991139,
+     "stages": {
+      "read": 4.4603002606891096e-05,
+      "num_groups": 7.837996236048639e-06,
+      "decode_pixels": 0.009538601007079706,
+      "predict": 2.315016155000194,
+      "rank": 0.0005236770084593445,
+      "benefit": 5.9820013120770454e-06,
+      "reorder": 5.4518008255399764e-05,
+      "write": 0.00016531100845895708
+     }
+    },
+    {
+     "name": "08-edgar-brandt-gate-at-casa-de-serralves-0.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 2.507676919994992,
+     "stages": {
+      "read": 6.019198917783797e-05,
+      "num_groups": 1.4847988495603204e-05,
+      "decode_pixels": 0.016418854997027665,
+      "predict": 2.4905119329923764,
+      "rank": 0.00039355200715363026,
+      "benefit": 3.610999556258321e-06,
+      "reorder": 4.645399167202413e-05,
+      "write": 0.00014144799206405878
+     }
+    },
+    {
+     "name": "11-nehru-and-gandhi-all-india-congress-mumb.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 35,
+     "seconds": 4.865061066011549,
+     "stages": {
+      "read": 0.00011717699817381799,
+      "num_groups": 3.890700463671237e-05,
+      "decode_pixels": 0.041065399011131376,
+      "predict": 4.806070095000905,
+      "rank": 0.017264503010665067,
+      "benefit": 4.581001121550798e-06,
+      "reorder": 0.00018150599498767406,
+      "write": 0.0001872200082289055
+     }
+    },
+    {
+     "name": "23-rosa-hybrida-salmon-orange-in-jardin-uni.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 726,
+     "seconds": 5.498692543013021,
+     "stages": {
+      "read": 0.00035896600456908345,
+      "num_groups": 0.0001510599977336824,
+      "decode_pixels": 0.7626344439922832,
+      "predict": 3.9682662059931317,
+      "rank": 0.7527799439994851,
+      "benefit": 5.72801218368113e-06,
+      "reorder": 0.00118532199121546,
+      "write": 0.0009365080040879548
+     }
+    },
+    {
+     "name": "21-chicago-skyline-august-2026-02.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 45,
+     "seconds": 1.3394165539939422,
+     "stages": {
+      "read": 0.00012313100160099566,
+      "num_groups": 4.00930002797395e-05,
+      "decode_pixels": 0.034587835005368106,
+      "predict": 1.2924294729891699,
+      "rank": 0.011560782993910834,
+      "benefit": 4.9009977374225855e-06,
+      "reorder": 0.00020287199004087597,
+      "write": 0.0002825289993779734
+     }
+    },
+    {
+     "name": "05-eurasian-coot-2026-01-04-03.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 1.9675186630047392,
+     "stages": {
+      "read": 8.096300007309765e-05,
+      "num_groups": 2.165800833608955e-05,
+      "decode_pixels": 0.008327778996317647,
+      "predict": 1.95823000499513,
+      "rank": 0.0005930990009801462,
+      "benefit": 3.788998583331704e-06,
+      "reorder": 5.0969989388249815e-05,
+      "write": 0.00011866999557241797
+     }
+    },
+    {
+     "name": "03-mural-en-santiago-chile-a74178720240526.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.630156094004633,
+     "stages": {
+      "read": 5.327600229065865e-05,
+      "num_groups": 1.1159994755871594e-05,
+      "decode_pixels": 0.006183019999298267,
+      "predict": 1.62325402800343,
+      "rank": 0.0003545950021361932,
+      "benefit": 3.859997377730906e-06,
+      "reorder": 7.36290094209835e-05,
+      "write": 0.00013792800018563867
+     }
+    },
+    {
+     "name": "22-scaly-breasted-munia-on-a-palm-tree-leaf.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 600,
+     "seconds": 5.1987926729925675,
+     "stages": {
+      "read": 0.0006482379976660013,
+      "num_groups": 0.0004188699967926368,
+      "decode_pixels": 0.6853657460014801,
+      "predict": 3.8787420940061565,
+      "rank": 0.6175526509905467,
+      "benefit": 8.104005246423185e-06,
+      "reorder": 0.004469662992050871,
+      "write": 0.0015666929975850508
+     }
+    },
+    {
+     "name": "04-1986-toyota-corolla-levin-1600gt-rear.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 3,
+     "seconds": 1.2509783199930098,
+     "stages": {
+      "read": 6.575499719474465e-05,
+      "num_groups": 1.5476005501113832e-05,
+      "decode_pixels": 0.006981265003560111,
+      "predict": 1.2432412710040808,
+      "rank": 0.0003354170039528981,
+      "benefit": 4.7330104280263186e-06,
+      "reorder": 5.1659997552633286e-05,
+      "write": 0.00016561899974476546
+     }
+    },
+    {
+     "name": "18-barcelona-march-2015-2b.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 50,
+     "seconds": 3.2015877980011282,
+     "stages": {
+      "read": 0.0001618410024093464,
+      "num_groups": 6.291200406849384e-05,
+      "decode_pixels": 0.05244524600857403,
+      "predict": 3.136847479006974,
+      "rank": 0.01132102299015969,
+      "benefit": 4.478002665564418e-06,
+      "reorder": 0.0003284319973317906,
+      "write": 0.0002581839944468811
+     }
+    },
+    {
+     "name": "12-hungarian-parliament-building-2023-9.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 60,
+     "seconds": 3.4394442189950496,
+     "stages": {
+      "read": 0.00014415600162465125,
+      "num_groups": 4.094401083420962e-05,
+      "decode_pixels": 0.057156630005920306,
+      "predict": 3.346230180992279,
+      "rank": 0.03509526498964988,
+      "benefit": 4.204994183965027e-06,
+      "reorder": 0.0003144670045003295,
+      "write": 0.0002499859983799979
+     }
+    },
+    {
+     "name": "20-giffre-river-in-samoens-8.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 1.5681296839902643,
+     "stages": {
+      "read": 0.00012285700358916074,
+      "num_groups": 0.00010596599895507097,
+      "decode_pixels": 0.03184225800214335,
+      "predict": 1.5267039320024196,
+      "rank": 0.008512554995832033,
+      "benefit": 4.373010597191751e-06,
+      "reorder": 0.00034463300835341215,
+      "write": 0.0003019900032086298
+     }
+    },
+    {
+     "name": "10-goru-bihu-at-mangaldai.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 2.9224651690019527,
+     "stages": {
+      "read": 0.00014563099830411375,
+      "num_groups": 6.294299964793026e-05,
+      "decode_pixels": 0.03509541999665089,
+      "predict": 2.8661734229972353,
+      "rank": 0.020295576003263704,
+      "benefit": 4.036992322653532e-06,
+      "reorder": 0.00030516000697389245,
+      "write": 0.0002363499952480197
+     }
+    },
+    {
+     "name": "25-tremarctos-ornatus-in-jardim-zoolgico-de.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 418,
+     "seconds": 5.35426112600544,
+     "stages": {
+      "read": 0.0005663259944412857,
+      "num_groups": 0.00030404599965550005,
+      "decode_pixels": 0.3330624489899492,
+      "predict": 4.5494566679990385,
+      "rank": 0.46270606300095096,
+      "benefit": 7.891998393461108e-06,
+      "reorder": 0.004923599990434013,
+      "write": 0.0026376010064268485
+     }
+    },
+    {
+     "name": "16-greece-ktiponissi-dirfys.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 150,
+     "seconds": 5.2510393709962955,
+     "stages": {
+      "read": 0.0003770460025407374,
+      "num_groups": 0.00012698299542535096,
+      "decode_pixels": 0.13305228199169505,
+      "predict": 4.9672716289933305,
+      "rank": 0.14774352399399504,
+      "benefit": 8.281000191345811e-06,
+      "reorder": 0.0013176820066291839,
+      "write": 0.0007656850066268817
+     }
+    },
+    {
+     "name": "17-bombus-impatiens-on-zinnia-elegans-at-ja.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 234,
+     "seconds": 4.086373454003478,
+     "stages": {
+      "read": 0.000396557996282354,
+      "num_groups": 0.0002059679973172024,
+      "decode_pixels": 0.3188115189987002,
+      "predict": 3.586588229998597,
+      "rank": 0.17909068400331307,
+      "benefit": 4.532004822976887e-06,
+      "reorder": 0.0005860800010850653,
+      "write": 0.00041880800563376397
+     }
+    },
+    {
+     "name": "09-douro-river-at-pinho-74.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 3.31850292099989,
+     "stages": {
+      "read": 7.677001121919602e-05,
+      "num_groups": 2.903900167439133e-05,
+      "decode_pixels": 0.01431685900024604,
+      "predict": 3.3027715959906345,
+      "rank": 0.0008908460004022345,
+      "benefit": 3.894005203619599e-06,
+      "reorder": 0.00013634499919135123,
+      "write": 0.0001744879991747439
+     }
+    },
+    {
+     "name": "02-macaca-nigra-self-portrait-large.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.0001652959908824414,
+     "stages": {
+      "read": 4.243401053827256e-05,
+      "num_groups": 7.301001460291445e-06
+     }
+    },
+    {
+     "name": "14-capela-do-divino-corao-de-jesus-22.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 48,
+     "seconds": 3.435096215005615,
+     "stages": {
+      "read": 0.0001366439973935485,
+      "num_groups": 4.664600419346243e-05,
+      "decode_pixels": 0.04251142099383287,
+      "predict": 3.3687053930043476,
+      "rank": 0.022929186990950257,
+      "benefit": 4.191999323666096e-06,
+      "reorder": 0.00023982200946193188,
+      "write": 0.00037762899592053145
+     }
+    },
+    {
+     "name": "13-crepuscular-rays-and-fog-in-the-early-mo.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 3.4948149520059815,
+     "stages": {
+      "read": 7.63120042392984e-05,
+      "num_groups": 2.7987000066787004e-05,
+      "decode_pixels": 0.03911124500154983,
+      "predict": 3.4374173160031205,
+      "rank": 0.01749787200242281,
+      "benefit": 5.472000339068472e-06,
+      "reorder": 0.000196151013369672,
+      "write": 0.00022807400091551244
+     }
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "wall_s": 58.08110104400839,
+   "throttled_ms": 1466,
+   "peak_temp_c": 92.0,
+   "cooldown_wait_s": 10,
+   "files": [
+    {
+     "name": "11-nehru-and-gandhi-all-india-congress-mumb.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 35,
+     "seconds": 3.336971116994391,
+     "stages": {
+      "read": 9.848301124293357e-05,
+      "num_groups": 3.26269946526736e-05,
+      "decode_pixels": 0.02614442699996289,
+      "predict": 3.298888427001657,
+      "rank": 0.011247776012169197,
+      "benefit": 4.258006811141968e-06,
+      "reorder": 0.00019989098655059934,
+      "write": 0.00023062899708747864
+     }
+    },
+    {
+     "name": "21-chicago-skyline-august-2026-02.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 45,
+     "seconds": 1.0121039520017803,
+     "stages": {
+      "read": 8.148599590640515e-05,
+      "num_groups": 2.9246002668514848e-05,
+      "decode_pixels": 0.029769975997623987,
+      "predict": 0.9722416239965241,
+      "rank": 0.009419356007128954,
+      "benefit": 3.973007551394403e-06,
+      "reorder": 0.00019531400175765157,
+      "write": 0.00023751400294713676
+     }
+    },
+    {
+     "name": "25-tremarctos-ornatus-in-jardim-zoolgico-de.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 418,
+     "seconds": 4.530318598990561,
+     "stages": {
+      "read": 0.0005890290049137548,
+      "num_groups": 0.00023029600561130792,
+      "decode_pixels": 0.362790988991037,
+      "predict": 3.8224259650014574,
+      "rank": 0.3329695120046381,
+      "benefit": 2.063698775600642e-05,
+      "reorder": 0.002511926999432035,
+      "write": 0.0019165169942425564
+     }
+    },
+    {
+     "name": "22-scaly-breasted-munia-on-a-palm-tree-leaf.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 600,
+     "seconds": 4.229791195990401,
+     "stages": {
+      "read": 0.0007728539931122214,
+      "num_groups": 0.0003258279903093353,
+      "decode_pixels": 0.5822541710076621,
+      "predict": 3.038632616007817,
+      "rank": 0.5950314459914807,
+      "benefit": 4.547997377812862e-06,
+      "reorder": 0.0024204210058087483,
+      "write": 0.0018391479970887303
+     }
+    },
+    {
+     "name": "24-sunrise-from-grand-canyon-village-8349-5.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 2.8858504649979295,
+     "stages": {
+      "read": 9.356399823445827e-05,
+      "num_groups": 3.102500340901315e-05,
+      "decode_pixels": 0.013120793999405578,
+      "predict": 2.8707007080083713,
+      "rank": 0.0013576869969256222,
+      "benefit": 5.69300027564168e-06,
+      "reorder": 0.00016430999676231295,
+      "write": 0.0002361980004934594
+     }
+    },
+    {
+     "name": "06-yellow-mongoose-kgalagadi-national-park.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 6,
+     "seconds": 1.2556141109962482,
+     "stages": {
+      "read": 6.168699474073946e-05,
+      "num_groups": 1.2510994565673172e-05,
+      "decode_pixels": 0.015131545995245688,
+      "predict": 1.2397592240013182,
+      "rank": 0.0003966570075135678,
+      "benefit": 3.911001840606332e-06,
+      "reorder": 4.631000047083944e-05,
+      "write": 0.00011877699580509216
+     }
+    },
+    {
+     "name": "23-rosa-hybrida-salmon-orange-in-jardin-uni.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 726,
+     "seconds": 4.359696293002344,
+     "stages": {
+      "read": 0.0002954969968413934,
+      "num_groups": 0.00014249399828258902,
+      "decode_pixels": 0.7393852630048059,
+      "predict": 3.078552455001045,
+      "rank": 0.5298396529979073,
+      "benefit": 5.679001333191991e-06,
+      "reorder": 0.0009628049883758649,
+      "write": 0.000642680999590084
+     }
+    },
+    {
+     "name": "14-capela-do-divino-corao-de-jesus-22.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 48,
+     "seconds": 3.3370676769991405,
+     "stages": {
+      "read": 0.00015446500037796795,
+      "num_groups": 4.870900011155754e-05,
+      "decode_pixels": 0.04071026999736205,
+      "predict": 3.281056693987921,
+      "rank": 0.01434027099458035,
+      "benefit": 4.205008735880256e-06,
+      "reorder": 0.00025412799732293934,
+      "write": 0.0003264090046286583
+     }
+    },
+    {
+     "name": "17-bombus-impatiens-on-zinnia-elegans-at-ja.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 234,
+     "seconds": 3.5557790199964074,
+     "stages": {
+      "read": 0.0002128589985659346,
+      "num_groups": 0.0001002890057861805,
+      "decode_pixels": 0.16093740100041032,
+      "predict": 3.2214009500021348,
+      "rank": 0.1717029889987316,
+      "benefit": 4.7579960664734244e-06,
+      "reorder": 0.0007161380053730682,
+      "write": 0.00046513900451827794
+     }
+    },
+    {
+     "name": "10-goru-bihu-at-mangaldai.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 2.980905716001871,
+     "stages": {
+      "read": 0.00017450300219934434,
+      "num_groups": 5.394600157160312e-05,
+      "decode_pixels": 0.03659397500450723,
+      "predict": 2.9228048200020567,
+      "rank": 0.020535873001790605,
+      "benefit": 3.955996362492442e-06,
+      "reorder": 0.0002784690004773438,
+      "write": 0.00027426599990576506
+     }
+    },
+    {
+     "name": "12-hungarian-parliament-building-2023-9.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 60,
+     "seconds": 2.520511966999038,
+     "stages": {
+      "read": 0.00014150601055007428,
+      "num_groups": 6.596501043532044e-05,
+      "decode_pixels": 0.051098668001941405,
+      "predict": 2.4379319220024627,
+      "rank": 0.030330321998917498,
+      "benefit": 3.74599767383188e-06,
+      "reorder": 0.00032114499481394887,
+      "write": 0.0004450579872354865
+     }
+    },
+    {
+     "name": "18-barcelona-march-2015-2b.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 50,
+     "seconds": 2.4123603430052754,
+     "stages": {
+      "read": 0.00012154200521763414,
+      "num_groups": 3.265000123064965e-05,
+      "decode_pixels": 0.04027526899881195,
+      "predict": 2.36236720099987,
+      "rank": 0.008814454995444976,
+      "benefit": 4.3330073822289705e-06,
+      "reorder": 0.0002942610008176416,
+      "write": 0.00029905101109761745
+     }
+    },
+    {
+     "name": "01-scaeva-pyrastri-dorsal.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.00015723900287412107,
+     "stages": {
+      "read": 4.098500357940793e-05,
+      "num_groups": 7.584007107652724e-06
+     }
+    },
+    {
+     "name": "08-edgar-brandt-gate-at-casa-de-serralves-0.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.2490844380081398,
+     "stages": {
+      "read": 5.772399890702218e-05,
+      "num_groups": 8.852002792991698e-06,
+      "decode_pixels": 0.00593141998979263,
+      "predict": 1.242455483006779,
+      "rank": 0.00035318199661560357,
+      "benefit": 3.687004209496081e-06,
+      "reorder": 4.9740003305487335e-05,
+      "write": 0.00014180799189489335
+     }
+    },
+    {
+     "name": "02-macaca-nigra-self-portrait-large.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.000152806009282358,
+     "stages": {
+      "read": 4.314399848226458e-05,
+      "num_groups": 6.793998181819916e-06
+     }
+    },
+    {
+     "name": "07-kruidsbladgentiaan-star-gentian-gentiana.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 0.6876018119946821,
+     "stages": {
+      "read": 3.456100239418447e-05,
+      "num_groups": 7.405003998428583e-06,
+      "decode_pixels": 0.004534211999271065,
+      "predict": 0.6826067049987614,
+      "rank": 0.00019089299894403666,
+      "benefit": 3.483990440145135e-06,
+      "reorder": 4.0601997170597315e-05,
+      "write": 0.00011719499889295548
+     }
+    },
+    {
+     "name": "13-crepuscular-rays-and-fog-in-the-early-mo.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 3.0122453770018183,
+     "stages": {
+      "read": 8.441699901595712e-05,
+      "num_groups": 4.336200072430074e-05,
+      "decode_pixels": 0.03639713500160724,
+      "predict": 2.9531322859984357,
+      "rank": 0.022032160995877348,
+      "benefit": 3.885012120008469e-06,
+      "reorder": 0.00014242000179365277,
+      "write": 0.00022358000569511205
+     }
+    },
+    {
+     "name": "20-giffre-river-in-samoens-8.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 1.5196325279976008,
+     "stages": {
+      "read": 0.00012963400513399392,
+      "num_groups": 5.552000948227942e-05,
+      "decode_pixels": 0.030609452005592175,
+      "predict": 1.4774316370021552,
+      "rank": 0.010556692010140978,
+      "benefit": 4.078014171682298e-06,
+      "reorder": 0.00032951599860098213,
+      "write": 0.00036026499583385885
+     }
+    },
+    {
+     "name": "15-kitt-peak-national-observatory-beneath-s.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 165,
+     "seconds": 3.1642642460064963,
+     "stages": {
+      "read": 0.0005503760039573535,
+      "num_groups": 0.00029040599474683404,
+      "decode_pixels": 0.13055863199406303,
+      "predict": 2.9523278230044525,
+      "rank": 0.07685915500042029,
+      "benefit": 4.1439925553277135e-06,
+      "reorder": 0.0018418609979562461,
+      "write": 0.0014131609932519495
+     }
+    },
+    {
+     "name": "16-greece-ktiponissi-dirfys.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 150,
+     "seconds": 3.051438075999613,
+     "stages": {
+      "read": 0.0002580739965196699,
+      "num_groups": 0.00011635800183285028,
+      "decode_pixels": 0.10730796899588313,
+      "predict": 2.86054965799849,
+      "rank": 0.0816646059975028,
+      "benefit": 4.455010639503598e-06,
+      "reorder": 0.0006252259918255731,
+      "write": 0.0006463460013037547
+     }
+    },
+    {
+     "name": "04-1986-toyota-corolla-levin-1600gt-rear.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 3,
+     "seconds": 0.9026158900087466,
+     "stages": {
+      "read": 4.7088004066608846e-05,
+      "num_groups": 1.657599932514131e-05,
+      "decode_pixels": 0.005761118009104393,
+      "predict": 0.8960628059867304,
+      "rank": 0.0003875600086757913,
+      "benefit": 5.189009243622422e-06,
+      "reorder": 5.7097990065813065e-05,
+      "write": 0.00016174498887266964
+     }
+    },
+    {
+     "name": "09-douro-river-at-pinho-74.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 3.4657362879952416,
+     "stages": {
+      "read": 0.0001104889961425215,
+      "num_groups": 3.483500040601939e-05,
+      "decode_pixels": 0.018920090005849488,
+      "predict": 3.445301607993315,
+      "rank": 0.0009209220006596297,
+      "benefit": 3.746987204067409e-06,
+      "reorder": 0.00014035700587555766,
+      "write": 0.00018833199283108115
+     }
+    },
+    {
+     "name": "03-mural-en-santiago-chile-a74178720240526.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.1273171220091172,
+     "stages": {
+      "read": 6.866100011393428e-05,
+      "num_groups": 1.2639997294172645e-05,
+      "decode_pixels": 0.005804700995213352,
+      "predict": 1.1207876380067319,
+      "rank": 0.0003624539967859164,
+      "benefit": 3.639011993072927e-06,
+      "reorder": 6.711100286338478e-05,
+      "write": 0.00013118400238454342
+     }
+    },
+    {
+     "name": "19-saint-martin-church-in-naucelle-16.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 44,
+     "seconds": 1.7324445510021178,
+     "stages": {
+      "read": 0.00015511900710407645,
+      "num_groups": 5.7249999372288585e-05,
+      "decode_pixels": 0.03617842298990581,
+      "predict": 1.688007839009515,
+      "rank": 0.007209928997326642,
+      "benefit": 4.529996658675373e-06,
+      "reorder": 0.0003334460052428767,
+      "write": 0.0003348569880472496
+     }
+    },
+    {
+     "name": "05-eurasian-coot-2026-01-04-03.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 1.750660831006826,
+     "stages": {
+      "read": 4.9246998969465494e-05,
+      "num_groups": 9.720999514684081e-06,
+      "decode_pixels": 0.008584050010540523,
+      "predict": 1.7411415620008484,
+      "rank": 0.000632818992016837,
+      "benefit": 3.6569981602951884e-06,
+      "reorder": 5.1427006837911904e-05,
+      "write": 0.00011082299170084298
+     }
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "wall_s": 60.46351674600737,
+   "throttled_ms": 3166,
+   "peak_temp_c": 94.0,
+   "cooldown_wait_s": 5,
+   "files": [
+    {
+     "name": "04-1986-toyota-corolla-levin-1600gt-rear.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 3,
+     "seconds": 0.7623187959979987,
+     "stages": {
+      "read": 3.927100624423474e-05,
+      "num_groups": 1.4260993339121342e-05,
+      "decode_pixels": 0.005059882998466492,
+      "predict": 0.7567000359995291,
+      "rank": 0.0002679659955902025,
+      "benefit": 3.1609961297363043e-06,
+      "reorder": 3.6388999433256686e-05,
+      "write": 0.00011488799646031111
+     }
+    },
+    {
+     "name": "20-giffre-river-in-samoens-8.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 1.5086222240061034,
+     "stages": {
+      "read": 0.00014458100486081094,
+      "num_groups": 5.697399319615215e-05,
+      "decode_pixels": 0.032020623999414966,
+      "predict": 1.4647598979936447,
+      "rank": 0.01076638100494165,
+      "benefit": 3.308989107608795e-06,
+      "reorder": 0.0003198540071025491,
+      "write": 0.0003949670062866062
+     }
+    },
+    {
+     "name": "17-bombus-impatiens-on-zinnia-elegans-at-ja.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 234,
+     "seconds": 3.5188125429995125,
+     "stages": {
+      "read": 0.00023395699099637568,
+      "num_groups": 0.0001042160001816228,
+      "decode_pixels": 0.1529593669984024,
+      "predict": 3.231728059006855,
+      "rank": 0.13245147999259643,
+      "benefit": 4.689005436375737e-06,
+      "reorder": 0.0006437279953388497,
+      "write": 0.00046917100553400815
+     }
+    },
+    {
+     "name": "13-crepuscular-rays-and-fog-in-the-early-mo.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 3.5308422170055564,
+     "stages": {
+      "read": 8.176799747161567e-05,
+      "num_groups": 3.0230992706492543e-05,
+      "decode_pixels": 0.035121233988320455,
+      "predict": 3.4678179589973297,
+      "rank": 0.027088774004369043,
+      "benefit": 6.093003321439028e-06,
+      "reorder": 0.000210141995921731,
+      "write": 0.00024976200074888766
+     }
+    },
+    {
+     "name": "01-scaeva-pyrastri-dorsal.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.00029781399643979967,
+     "stages": {
+      "read": 0.00011469499440863729,
+      "num_groups": 1.2871998478658497e-05
+     }
+    },
+    {
+     "name": "23-rosa-hybrida-salmon-orange-in-jardin-uni.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 726,
+     "seconds": 5.928679816992371,
+     "stages": {
+      "read": 0.0004124550032429397,
+      "num_groups": 0.00029712299874518067,
+      "decode_pixels": 0.8824741069984157,
+      "predict": 4.4212675070011755,
+      "rank": 0.6141009229904739,
+      "benefit": 5.636000423692167e-06,
+      "reorder": 0.0010984900000039488,
+      "write": 0.0006201729993335903
+     }
+    },
+    {
+     "name": "05-eurasian-coot-2026-01-04-03.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 1.805419984011678,
+     "stages": {
+      "read": 0.00012299900117795914,
+      "num_groups": 1.8104998162016273e-05,
+      "decode_pixels": 0.008320871987962164,
+      "predict": 1.7961470500013093,
+      "rank": 0.0005497719976119697,
+      "benefit": 3.869005013257265e-06,
+      "reorder": 5.538600089494139e-05,
+      "write": 0.000120822005555965
+     }
+    },
+    {
+     "name": "08-edgar-brandt-gate-at-casa-de-serralves-0.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.3080289909994463,
+     "stages": {
+      "read": 4.6532004489563406e-05,
+      "num_groups": 8.412011084146798e-06,
+      "decode_pixels": 0.006902152003021911,
+      "predict": 1.3004143619909883,
+      "rank": 0.00040773100045043975,
+      "benefit": 3.6190031096339226e-06,
+      "reorder": 4.7317997086793184e-05,
+      "write": 0.00012400200648698956
+     }
+    },
+    {
+     "name": "14-capela-do-divino-corao-de-jesus-22.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 48,
+     "seconds": 3.3333474170067348,
+     "stages": {
+      "read": 0.00013452500570565462,
+      "num_groups": 4.8671994591131806e-05,
+      "decode_pixels": 0.04006968501198571,
+      "predict": 3.2772176830039825,
+      "rank": 0.015189798999927007,
+      "benefit": 4.330999217927456e-06,
+      "reorder": 0.000250012002652511,
+      "write": 0.0002659900055732578
+     }
+    },
+    {
+     "name": "16-greece-ktiponissi-dirfys.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 150,
+     "seconds": 3.069561362004606,
+     "stages": {
+      "read": 0.00027197499002795666,
+      "num_groups": 0.00010225600271951407,
+      "decode_pixels": 0.1050864150020061,
+      "predict": 2.874493423005333,
+      "rank": 0.08824042900232598,
+      "benefit": 4.497996997088194e-06,
+      "reorder": 0.0005999080021865666,
+      "write": 0.0005299480108078569
+     }
+    },
+    {
+     "name": "19-saint-martin-church-in-naucelle-16.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 44,
+     "seconds": 1.8265270109986886,
+     "stages": {
+      "read": 0.00014798999472986907,
+      "num_groups": 6.41189981251955e-05,
+      "decode_pixels": 0.05094183700566646,
+      "predict": 1.767206978998729,
+      "rank": 0.007225098001072183,
+      "benefit": 4.125002305954695e-06,
+      "reorder": 0.00039885600563138723,
+      "write": 0.00036868100869469345
+     }
+    },
+    {
+     "name": "22-scaly-breasted-munia-on-a-palm-tree-leaf.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 600,
+     "seconds": 4.0883848079975,
+     "stages": {
+      "read": 0.0006638880004175007,
+      "num_groups": 0.00026820199855137616,
+      "decode_pixels": 0.5139337889995659,
+      "predict": 3.062151049001841,
+      "rank": 0.49940503400284797,
+      "benefit": 5.384994437918067e-06,
+      "reorder": 0.002537583000957966,
+      "write": 0.0015234339953167364
+     }
+    },
+    {
+     "name": "15-kitt-peak-national-observatory-beneath-s.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 165,
+     "seconds": 3.1497516319941496,
+     "stages": {
+      "read": 0.0007932320004329085,
+      "num_groups": 0.0002709359978325665,
+      "decode_pixels": 0.12194447300862521,
+      "predict": 2.9301405169971986,
+      "rank": 0.0932419999880949,
+      "benefit": 4.412009730003774e-06,
+      "reorder": 0.0017705740028759465,
+      "write": 0.001220987003762275
+     }
+    },
+    {
+     "name": "11-nehru-and-gandhi-all-india-congress-mumb.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 35,
+     "seconds": 3.4437367070058826,
+     "stages": {
+      "read": 9.844001033343375e-05,
+      "num_groups": 3.681800444610417e-05,
+      "decode_pixels": 0.026616852992447093,
+      "predict": 3.3998160109913442,
+      "rank": 0.01660939399152994,
+      "benefit": 4.265006282366812e-06,
+      "reorder": 0.00019026300287805498,
+      "write": 0.000211789010791108
+     }
+    },
+    {
+     "name": "18-barcelona-march-2015-2b.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 50,
+     "seconds": 2.5086368170013884,
+     "stages": {
+      "read": 0.00016333699750248343,
+      "num_groups": 4.8699002945795655e-05,
+      "decode_pixels": 0.04126019300019834,
+      "predict": 2.456780794003862,
+      "rank": 0.009550584989483468,
+      "benefit": 4.8539950512349606e-06,
+      "reorder": 0.0003467030037427321,
+      "write": 0.000315119992592372
+     }
+    },
+    {
+     "name": "21-chicago-skyline-august-2026-02.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 45,
+     "seconds": 1.0666108030127361,
+     "stages": {
+      "read": 0.00010214799840468913,
+      "num_groups": 4.048898699693382e-05,
+      "decode_pixels": 0.03377028400427662,
+      "predict": 1.0220503059972543,
+      "rank": 0.01002805600001011,
+      "benefit": 4.182991688139737e-06,
+      "reorder": 0.0002234190033050254,
+      "write": 0.0002532340004108846
+     }
+    },
+    {
+     "name": "25-tremarctos-ornatus-in-jardim-zoolgico-de.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 418,
+     "seconds": 4.643479325008229,
+     "stages": {
+      "read": 0.0005778259946964681,
+      "num_groups": 0.00027601099282037467,
+      "decode_pixels": 0.3621897119883215,
+      "predict": 3.9201263209979516,
+      "rank": 0.3557763020071434,
+      "benefit": 5.351001163944602e-06,
+      "reorder": 0.0024373780033783987,
+      "write": 0.0016029059916036204
+     }
+    },
+    {
+     "name": "07-kruidsbladgentiaan-star-gentian-gentiana.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 0.720342772998265,
+     "stages": {
+      "read": 4.872500721830875e-05,
+      "num_groups": 1.5491008525714278e-05,
+      "decode_pixels": 0.006141928999568336,
+      "predict": 0.7136915510054678,
+      "rank": 0.0001894369925139472,
+      "benefit": 3.4999975468963385e-06,
+      "reorder": 3.9081001887097955e-05,
+      "write": 0.00014168600318953395
+     }
+    },
+    {
+     "name": "09-douro-river-at-pinho-74.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 3.3266986920061754,
+     "stages": {
+      "read": 8.609899668954313e-05,
+      "num_groups": 2.381799276918173e-05,
+      "decode_pixels": 0.015708566003013402,
+      "predict": 3.3095612979959697,
+      "rank": 0.0008908850140869617,
+      "benefit": 4.087007255293429e-06,
+      "reorder": 0.0001378739980282262,
+      "write": 0.00018776299839373678
+     }
+    },
+    {
+     "name": "10-goru-bihu-at-mangaldai.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 2.977943434001645,
+     "stages": {
+      "read": 0.00012611699639819562,
+      "num_groups": 6.434800161514431e-05,
+      "decode_pixels": 0.036587883994798176,
+      "predict": 2.9191889659996377,
+      "rank": 0.02129592699930072,
+      "benefit": 3.7600111681967974e-06,
+      "reorder": 0.000251375007792376,
+      "write": 0.0002753289882093668
+     }
+    },
+    {
+     "name": "06-yellow-mongoose-kgalagadi-national-park.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 6,
+     "seconds": 1.2285142890032148,
+     "stages": {
+      "read": 4.066299879923463e-05,
+      "num_groups": 8.301998605020344e-06,
+      "decode_pixels": 0.0064223439985653386,
+      "predict": 1.221411148988409,
+      "rank": 0.00039632800326216966,
+      "benefit": 4.073997843079269e-06,
+      "reorder": 4.253700899425894e-05,
+      "write": 0.00012061699817422777
+     }
+    },
+    {
+     "name": "12-hungarian-parliament-building-2023-9.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 60,
+     "seconds": 2.581000761987525,
+     "stages": {
+      "read": 0.00014585799362976104,
+      "num_groups": 5.8762001572176814e-05,
+      "decode_pixels": 0.04904941900167614,
+      "predict": 2.5020425859984243,
+      "rank": 0.02881906299444381,
+      "benefit": 3.8660073187202215e-06,
+      "reorder": 0.00035682698944583535,
+      "write": 0.000362332008080557
+     }
+    },
+    {
+     "name": "24-sunrise-from-grand-canyon-village-8349-5.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 2.970774290995905,
+     "stages": {
+      "read": 7.708200428169221e-05,
+      "num_groups": 2.4813998606987298e-05,
+      "decode_pixels": 0.012508013998740353,
+      "predict": 2.956846482004039,
+      "rank": 0.0008552100043743849,
+      "benefit": 3.802997525781393e-06,
+      "reorder": 0.00013337899872567505,
+      "write": 0.00020197700359858572
+     }
+    },
+    {
+     "name": "03-mural-en-santiago-chile-a74178720240526.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.1642666349944193,
+     "stages": {
+      "read": 5.311600398272276e-05,
+      "num_groups": 1.1990996426902711e-05,
+      "decode_pixels": 0.005770096991909668,
+      "predict": 1.157783404996735,
+      "rank": 0.00035250499786343426,
+      "benefit": 4.087996785528958e-06,
+      "reorder": 6.440700963139534e-05,
+      "write": 0.00013551399752032012
+     }
+    },
+    {
+     "name": "02-macaca-nigra-self-portrait-large.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.00015176499437075108,
+     "stages": {
+      "read": 4.1387000237591565e-05,
+      "num_groups": 6.670001312159002e-06
+     }
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "wall_s": 57.28975505899871,
+   "throttled_ms": 2118,
+   "peak_temp_c": 92.0,
+   "cooldown_wait_s": 10,
+   "files": [
+    {
+     "name": "07-kruidsbladgentiaan-star-gentian-gentiana.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 0.7065201479999814,
+     "stages": {
+      "read": 4.3904001358896494e-05,
+      "num_groups": 1.643600990064442e-05,
+      "decode_pixels": 0.00515255999926012,
+      "predict": 0.7008697929995833,
+      "rank": 0.00020937201043125242,
+      "benefit": 3.28800524584949e-06,
+      "reorder": 3.781401028390974e-05,
+      "write": 0.00011579600686673075
+     }
+    },
+    {
+     "name": "17-bombus-impatiens-on-zinnia-elegans-at-ja.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 234,
+     "seconds": 3.4815800780052086,
+     "stages": {
+      "read": 0.0002372089948039502,
+      "num_groups": 0.00011883499973919243,
+      "decode_pixels": 0.15253684000344947,
+      "predict": 3.1918625019898172,
+      "rank": 0.1352230119955493,
+      "benefit": 4.908011760562658e-06,
+      "reorder": 0.000782988005084917,
+      "write": 0.0005623079923680052
+     }
+    },
+    {
+     "name": "23-rosa-hybrida-salmon-orange-in-jardin-uni.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 726,
+     "seconds": 4.577591788009158,
+     "stages": {
+      "read": 0.0003563619975466281,
+      "num_groups": 0.00013730399950873107,
+      "decode_pixels": 0.718777610003599,
+      "predict": 3.1107735890109325,
+      "rank": 0.7355564820027212,
+      "benefit": 5.506008164957166e-06,
+      "reorder": 0.0010528720013098791,
+      "write": 0.0008497160015394911
+     }
+    },
+    {
+     "name": "15-kitt-peak-national-observatory-beneath-s.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 165,
+     "seconds": 2.9922799060004763,
+     "stages": {
+      "read": 0.000531072000740096,
+      "num_groups": 0.00022765200992580503,
+      "decode_pixels": 0.11962983300327323,
+      "predict": 2.7807287629984785,
+      "rank": 0.08759147800446954,
+      "benefit": 3.912995452992618e-06,
+      "reorder": 0.0019564639951568097,
+      "write": 0.0011956119997194037
+     }
+    },
+    {
+     "name": "02-macaca-nigra-self-portrait-large.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.00015676900511607528,
+     "stages": {
+      "read": 4.4827000238001347e-05,
+      "num_groups": 1.3551005395129323e-05
+     }
+    },
+    {
+     "name": "06-yellow-mongoose-kgalagadi-national-park.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 6,
+     "seconds": 1.2016005540062906,
+     "stages": {
+      "read": 8.556399552617222e-05,
+      "num_groups": 2.5699991965666413e-05,
+      "decode_pixels": 0.00668026199855376,
+      "predict": 1.194175575990812,
+      "rank": 0.00038504299300257117,
+      "benefit": 3.863009624183178e-06,
+      "reorder": 4.864299262408167e-05,
+      "write": 0.00012342700210865587
+     }
+    },
+    {
+     "name": "21-chicago-skyline-august-2026-02.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 45,
+     "seconds": 1.0085679250041721,
+     "stages": {
+      "read": 0.00010427700181026012,
+      "num_groups": 3.357999958097935e-05,
+      "decode_pixels": 0.03497147199232131,
+      "predict": 0.9633870920079062,
+      "rank": 0.009489884003414772,
+      "benefit": 4.014000296592712e-06,
+      "reorder": 0.0001926830009324476,
+      "write": 0.0002574009995441884
+     }
+    },
+    {
+     "name": "11-nehru-and-gandhi-all-india-congress-mumb.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 35,
+     "seconds": 3.307777283989708,
+     "stages": {
+      "read": 9.314400085713714e-05,
+      "num_groups": 3.4949000109918416e-05,
+      "decode_pixels": 0.028227026996319182,
+      "predict": 3.263891195994802,
+      "rank": 0.015018053993117064,
+      "benefit": 3.706998541019857e-06,
+      "reorder": 0.00017437900532968342,
+      "write": 0.0002100749989040196
+     }
+    },
+    {
+     "name": "10-goru-bihu-at-mangaldai.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 2.870784721992095,
+     "stages": {
+      "read": 0.00015595299191772938,
+      "num_groups": 4.1884995880536735e-05,
+      "decode_pixels": 0.03399321100732777,
+      "predict": 2.8144738620030694,
+      "rank": 0.021448049999889918,
+      "benefit": 3.6520068533718586e-06,
+      "reorder": 0.0002453940105624497,
+      "write": 0.00027689199487213045
+     }
+    },
+    {
+     "name": "14-capela-do-divino-corao-de-jesus-22.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 48,
+     "seconds": 3.2542633099947125,
+     "stages": {
+      "read": 0.0001073829917004332,
+      "num_groups": 3.1495001167058945e-05,
+      "decode_pixels": 0.040673297000466846,
+      "predict": 3.1975981400028104,
+      "rank": 0.015142382006160915,
+      "benefit": 4.003988578915596e-06,
+      "reorder": 0.0002502959978301078,
+      "write": 0.0002742300130194053
+     }
+    },
+    {
+     "name": "25-tremarctos-ornatus-in-jardim-zoolgico-de.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 418,
+     "seconds": 4.589540301007219,
+     "stages": {
+      "read": 0.000546953990124166,
+      "num_groups": 0.00023442499514203519,
+      "decode_pixels": 0.32402675501361955,
+      "predict": 3.9197101249883417,
+      "rank": 0.34046243100601714,
+      "benefit": 5.430003511719406e-06,
+      "reorder": 0.0024103040050249547,
+      "write": 0.0016956229956122115
+     }
+    },
+    {
+     "name": "13-crepuscular-rays-and-fog-in-the-early-mo.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 2.9746866329951445,
+     "stages": {
+      "read": 8.503798744641244e-05,
+      "num_groups": 3.121400368399918e-05,
+      "decode_pixels": 0.036485782999079674,
+      "predict": 2.9170334829977946,
+      "rank": 0.020462013999349438,
+      "benefit": 3.7800054997205734e-06,
+      "reorder": 0.00021365999418776482,
+      "write": 0.00019054699805565178
+     }
+    },
+    {
+     "name": "04-1986-toyota-corolla-levin-1600gt-rear.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 3,
+     "seconds": 0.7809964909974951,
+     "stages": {
+      "read": 3.955399733968079e-05,
+      "num_groups": 8.06100433692336e-06,
+      "decode_pixels": 0.004869504991802387,
+      "predict": 0.775595846993383,
+      "rank": 0.0002550649951444939,
+      "benefit": 3.3289979910477996e-06,
+      "reorder": 3.7955993320792913e-05,
+      "write": 0.00012018300185445696
+     }
+    },
+    {
+     "name": "09-douro-river-at-pinho-74.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 3.187914353009546,
+     "stages": {
+      "read": 8.194400288630277e-05,
+      "num_groups": 2.623999898787588e-05,
+      "decode_pixels": 0.016002093005226925,
+      "predict": 3.170366392005235,
+      "rank": 0.0009884350001811981,
+      "benefit": 3.608991391956806e-06,
+      "reorder": 0.00015320300008170307,
+      "write": 0.00018514400289859623
+     }
+    },
+    {
+     "name": "22-scaly-breasted-munia-on-a-palm-tree-leaf.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 600,
+     "seconds": 4.237240792004741,
+     "stages": {
+      "read": 0.0006592540012206882,
+      "num_groups": 0.0002729230036493391,
+      "decode_pixels": 0.5071151370066218,
+      "predict": 3.1940158590005012,
+      "rank": 0.5298881619964959,
+      "benefit": 5.959998816251755e-06,
+      "reorder": 0.003261183010181412,
+      "write": 0.0015539580053882673
+     }
+    },
+    {
+     "name": "24-sunrise-from-grand-canyon-village-8349-5.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 2.8534092079935363,
+     "stages": {
+      "read": 9.705100092105567e-05,
+      "num_groups": 5.457000224851072e-05,
+      "decode_pixels": 0.013699921997613274,
+      "predict": 2.8382306679995963,
+      "rank": 0.000879373008501716,
+      "benefit": 3.754001227207482e-06,
+      "reorder": 0.00013583200052380562,
+      "write": 0.0001978759974008426
+     }
+    },
+    {
+     "name": "01-scaeva-pyrastri-dorsal.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.00015197100583463907,
+     "stages": {
+      "read": 4.206699668429792e-05,
+      "num_groups": 6.866001058369875e-06
+     }
+    },
+    {
+     "name": "03-mural-en-santiago-chile-a74178720240526.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.130087106997962,
+     "stages": {
+      "read": 4.303098830860108e-05,
+      "num_groups": 1.1451993486844003e-05,
+      "decode_pixels": 0.00624769099522382,
+      "predict": 1.1231486460019369,
+      "rank": 0.0003488369984552264,
+      "benefit": 3.0910014174878597e-06,
+      "reorder": 7.129900041036308e-05,
+      "write": 0.0001361699978588149
+     }
+    },
+    {
+     "name": "16-greece-ktiponissi-dirfys.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 150,
+     "seconds": 2.98278240399668,
+     "stages": {
+      "read": 0.0002362649975111708,
+      "num_groups": 9.479299478698522e-05,
+      "decode_pixels": 0.10407360499084461,
+      "predict": 2.7881315120030195,
+      "rank": 0.08873483599745668,
+      "benefit": 4.0760060073807836e-06,
+      "reorder": 0.0006561679911101237,
+      "write": 0.0005645019991789013
+     }
+    },
+    {
+     "name": "20-giffre-river-in-samoens-8.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 1.5030715610046173,
+     "stages": {
+      "read": 0.00015527699724771082,
+      "num_groups": 6.361000123433769e-05,
+      "decode_pixels": 0.03023841899994295,
+      "predict": 1.4597380310005974,
+      "rank": 0.012002661009319127,
+      "benefit": 3.7809950299561024e-06,
+      "reorder": 0.0003248529974371195,
+      "write": 0.00037531300040427595
+     }
+    },
+    {
+     "name": "12-hungarian-parliament-building-2023-9.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 60,
+     "seconds": 2.5159082600002876,
+     "stages": {
+      "read": 0.0001353980042040348,
+      "num_groups": 5.767500260844827e-05,
+      "decode_pixels": 0.048008044992457144,
+      "predict": 2.4378813140065176,
+      "rank": 0.028975109991733916,
+      "benefit": 3.869994543492794e-06,
+      "reorder": 0.0003058559959754348,
+      "write": 0.00038499799848068506
+     }
+    },
+    {
+     "name": "05-eurasian-coot-2026-01-04-03.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 1.750180659990292,
+     "stages": {
+      "read": 4.502199590206146e-05,
+      "num_groups": 1.0155999916605651e-05,
+      "decode_pixels": 0.00823739000770729,
+      "predict": 1.741020553992712,
+      "rank": 0.0006163749931147322,
+      "benefit": 3.5510020097717643e-06,
+      "reorder": 5.2217001211829484e-05,
+      "write": 0.00012180198973510414
+     }
+    },
+    {
+     "name": "18-barcelona-march-2015-2b.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 50,
+     "seconds": 2.4059155420109164,
+     "stages": {
+      "read": 0.00013176399806980044,
+      "num_groups": 4.591900506056845e-05,
+      "decode_pixels": 0.041696329004480503,
+      "predict": 2.35446409699216,
+      "rank": 0.008827177996863611,
+      "benefit": 4.703993909060955e-06,
+      "reorder": 0.000286201000562869,
+      "write": 0.0003167709946865216
+     }
+    },
+    {
+     "name": "19-saint-martin-church-in-naucelle-16.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 44,
+     "seconds": 1.7334883190051187,
+     "stages": {
+      "read": 0.00015168898971751332,
+      "num_groups": 5.720699846278876e-05,
+      "decode_pixels": 0.036100996992900036,
+      "predict": 1.6890991340042092,
+      "rank": 0.00725368301209528,
+      "benefit": 4.375004209578037e-06,
+      "reorder": 0.0003283160040155053,
+      "write": 0.0003384830051800236
+     }
+    },
+    {
+     "name": "08-edgar-brandt-gate-at-casa-de-serralves-0.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.2425343240029179,
+     "stages": {
+      "read": 4.630499461200088e-05,
+      "num_groups": 1.1027994332835078e-05,
+      "decode_pixels": 0.0060170029901200905,
+      "predict": 1.2358348419948015,
+      "rank": 0.00037758098915219307,
+      "benefit": 3.6510027712211013e-06,
+      "reorder": 4.589000309351832e-05,
+      "write": 0.00012459100980777293
+     }
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "wall_s": 56.97507193899946,
+   "throttled_ms": 2206,
+   "peak_temp_c": 93.0,
+   "cooldown_wait_s": 10,
+   "files": [
+    {
+     "name": "25-tremarctos-ornatus-in-jardim-zoolgico-de.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 418,
+     "seconds": 4.380941957992036,
+     "stages": {
+      "read": 0.0005144720053067431,
+      "num_groups": 0.0002611740055726841,
+      "decode_pixels": 0.34597571298945695,
+      "predict": 3.7821461479907157,
+      "rank": 0.24277760900440626,
+      "benefit": 5.119989509694278e-06,
+      "reorder": 0.002221741000539623,
+      "write": 0.0017736379959387705
+     }
+    },
+    {
+     "name": "11-nehru-and-gandhi-all-india-congress-mumb.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 35,
+     "seconds": 3.255379697002354,
+     "stages": {
+      "read": 0.00011110700143035501,
+      "num_groups": 3.717599611263722e-05,
+      "decode_pixels": 0.02607870400242973,
+      "predict": 3.2115811350086005,
+      "rank": 0.017062161001376808,
+      "benefit": 3.4800032153725624e-06,
+      "reorder": 0.00017376200412400067,
+      "write": 0.00020836498879361898
+     }
+    },
+    {
+     "name": "14-capela-do-divino-corao-de-jesus-22.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 48,
+     "seconds": 3.2665565950010205,
+     "stages": {
+      "read": 0.00011662700853776187,
+      "num_groups": 4.236199310980737e-05,
+      "decode_pixels": 0.040120970996213146,
+      "predict": 3.2132384540018393,
+      "rank": 0.012321614995016716,
+      "benefit": 4.546993295662105e-06,
+      "reorder": 0.00026583101134747267,
+      "write": 0.0003029189974768087
+     }
+    },
+    {
+     "name": "07-kruidsbladgentiaan-star-gentian-gentiana.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 0.7039409529970726,
+     "stages": {
+      "read": 4.344098852016032e-05,
+      "num_groups": 7.785012712702155e-06,
+      "decode_pixels": 0.004431441004271619,
+      "predict": 0.6990154009981779,
+      "rank": 0.0002047809975920245,
+      "benefit": 3.6850105971097946e-06,
+      "reorder": 4.935299511998892e-05,
+      "write": 0.00011669300147332251
+     }
+    },
+    {
+     "name": "12-hungarian-parliament-building-2023-9.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 60,
+     "seconds": 2.5133502739918185,
+     "stages": {
+      "read": 0.00014093800564296544,
+      "num_groups": 5.2839997806586325e-05,
+      "decode_pixels": 0.04829962299845647,
+      "predict": 2.4358273969992297,
+      "rank": 0.0282620490033878,
+      "benefit": 3.4760014386847615e-06,
+      "reorder": 0.00030808399606030434,
+      "write": 0.0002985519968206063
+     }
+    },
+    {
+     "name": "02-macaca-nigra-self-portrait-large.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.00013845499779563397,
+     "stages": {
+      "read": 3.770699549932033e-05,
+      "num_groups": 8.461996912956238e-06
+     }
+    },
+    {
+     "name": "18-barcelona-march-2015-2b.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 50,
+     "seconds": 2.4110892710014014,
+     "stages": {
+      "read": 0.00011289399117231369,
+      "num_groups": 4.483399970922619e-05,
+      "decode_pixels": 0.04131524400145281,
+      "predict": 2.360096802993212,
+      "rank": 0.008747367988689803,
+      "benefit": 4.331013769842684e-06,
+      "reorder": 0.00032761000329628587,
+      "write": 0.00029939800151623785
+     }
+    },
+    {
+     "name": "06-yellow-mongoose-kgalagadi-national-park.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 6,
+     "seconds": 1.203589479002403,
+     "stages": {
+      "read": 4.531900049187243e-05,
+      "num_groups": 9.470997611060739e-06,
+      "decode_pixels": 0.006720021003275178,
+      "predict": 1.1961929380049696,
+      "rank": 0.00038306899659801275,
+      "benefit": 3.848006599582732e-06,
+      "reorder": 4.145999264437705e-05,
+      "write": 0.00012326199794188142
+     }
+    },
+    {
+     "name": "24-sunrise-from-grand-canyon-village-8349-5.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 2.8666622010059655,
+     "stages": {
+      "read": 8.306099334731698e-05,
+      "num_groups": 2.4017004761844873e-05,
+      "decode_pixels": 0.015236102000926621,
+      "predict": 2.8500292349926895,
+      "rank": 0.0008395180047955364,
+      "benefit": 3.864988684654236e-06,
+      "reorder": 0.0001321320014540106,
+      "write": 0.00019556500774342567
+     }
+    },
+    {
+     "name": "15-kitt-peak-national-observatory-beneath-s.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 165,
+     "seconds": 3.1071452210017014,
+     "stages": {
+      "read": 0.000568161005503498,
+      "num_groups": 0.0003448689967626706,
+      "decode_pixels": 0.12371355599316303,
+      "predict": 2.887580139999045,
+      "rank": 0.09124315100780223,
+      "benefit": 2.5212997570633888e-05,
+      "reorder": 0.0020261919999029487,
+      "write": 0.0012070939992554486
+     }
+    },
+    {
+     "name": "23-rosa-hybrida-salmon-orange-in-jardin-uni.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 726,
+     "seconds": 4.397416109990445,
+     "stages": {
+      "read": 0.0004312000091886148,
+      "num_groups": 0.00016704799782019109,
+      "decode_pixels": 0.7286048039968591,
+      "predict": 2.98399915000482,
+      "rank": 0.6738725159957539,
+      "benefit": 4.811998223885894e-06,
+      "reorder": 0.0010444850049680099,
+      "write": 0.0007699520065216348
+     }
+    },
+    {
+     "name": "17-bombus-impatiens-on-zinnia-elegans-at-ja.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 234,
+     "seconds": 3.4945573789882474,
+     "stages": {
+      "read": 0.0002551440120441839,
+      "num_groups": 0.00013736000983044505,
+      "decode_pixels": 0.1487125220010057,
+      "predict": 3.2110355800105026,
+      "rank": 0.13309326700982638,
+      "benefit": 4.936999175697565e-06,
+      "reorder": 0.0005933299980824813,
+      "write": 0.00047737899876665324
+     }
+    },
+    {
+     "name": "21-chicago-skyline-august-2026-02.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 45,
+     "seconds": 1.038102192003862,
+     "stages": {
+      "read": 9.95720038190484e-05,
+      "num_groups": 3.684400871861726e-05,
+      "decode_pixels": 0.02998831099830568,
+      "predict": 0.9975765769922873,
+      "rank": 0.009836106008151546,
+      "benefit": 4.278001142665744e-06,
+      "reorder": 0.0002041709958575666,
+      "write": 0.0002456939982948825
+     }
+    },
+    {
+     "name": "20-giffre-river-in-samoens-8.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 1.515572328993585,
+     "stages": {
+      "read": 0.00014370099233929068,
+      "num_groups": 6.26869878033176e-05,
+      "decode_pixels": 0.030159342000843026,
+      "predict": 1.473298049008008,
+      "rank": 0.010981396000715904,
+      "benefit": 4.144996637478471e-06,
+      "reorder": 0.000376042997231707,
+      "write": 0.00037508799869101495
+     }
+    },
+    {
+     "name": "09-douro-river-at-pinho-74.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 3.245533813998918,
+     "stages": {
+      "read": 8.1101999967359e-05,
+      "num_groups": 2.4412991479039192e-05,
+      "decode_pixels": 0.01422709300823044,
+      "predict": 3.2299042829981772,
+      "rank": 0.0008644890040159225,
+      "benefit": 4.00199496652931e-06,
+      "reorder": 0.0001435690064681694,
+      "write": 0.00018499299767427146
+     }
+    },
+    {
+     "name": "22-scaly-breasted-munia-on-a-palm-tree-leaf.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 600,
+     "seconds": 4.196623501993599,
+     "stages": {
+      "read": 0.0006252379971556365,
+      "num_groups": 0.0002596300037112087,
+      "decode_pixels": 0.5925657400075579,
+      "predict": 3.0857874839857686,
+      "rank": 0.5055076769931475,
+      "benefit": 5.337002221494913e-06,
+      "reorder": 0.0025845210038824007,
+      "write": 0.0017883330001495779
+     }
+    },
+    {
+     "name": "01-scaeva-pyrastri-dorsal.jxl",
+     "status": "not_reorderable",
+     "error": null,
+     "num_groups": 1,
+     "seconds": 0.000178718997631222,
+     "stages": {
+      "read": 5.3135998314246535e-05,
+      "num_groups": 1.538300421088934e-05
+     }
+    },
+    {
+     "name": "19-saint-martin-church-in-naucelle-16.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 44,
+     "seconds": 1.717494638010976,
+     "stages": {
+      "read": 0.00013961699733044952,
+      "num_groups": 5.2005998441018164e-05,
+      "decode_pixels": 0.035848417988745496,
+      "predict": 1.673503049009014,
+      "rank": 0.007082690994138829,
+      "benefit": 4.397996235638857e-06,
+      "reorder": 0.0003345239965710789,
+      "write": 0.000352242001099512
+     }
+    },
+    {
+     "name": "03-mural-en-santiago-chile-a74178720240526.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.1311167660023784,
+     "stages": {
+      "read": 5.632899410557002e-05,
+      "num_groups": 1.5354002243839204e-05,
+      "decode_pixels": 0.00572358000499662,
+      "predict": 1.124683414993342,
+      "rank": 0.0003337809903314337,
+      "benefit": 3.5010016290470958e-06,
+      "reorder": 8.052500197663903e-05,
+      "write": 0.0001401170011376962
+     }
+    },
+    {
+     "name": "05-eurasian-coot-2026-01-04-03.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 12,
+     "seconds": 1.7351920890068868,
+     "stages": {
+      "read": 5.1862996770069e-05,
+      "num_groups": 1.1187992640770972e-05,
+      "decode_pixels": 0.008998111996334046,
+      "predict": 1.72532134699577,
+      "rank": 0.0005510250048246235,
+      "benefit": 3.820998244918883e-06,
+      "reorder": 5.260499892756343e-05,
+      "write": 0.0001246759929927066
+     }
+    },
+    {
+     "name": "16-greece-ktiponissi-dirfys.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 150,
+     "seconds": 2.986566045001382,
+     "stages": {
+      "read": 0.0002483529970049858,
+      "num_groups": 0.00010846499935723841,
+      "decode_pixels": 0.1027866520016687,
+      "predict": 2.793887295993045,
+      "rank": 0.08783605800999794,
+      "benefit": 4.663001163862646e-06,
+      "reorder": 0.0008213940018322319,
+      "write": 0.0006293619953794405
+     }
+    },
+    {
+     "name": "13-crepuscular-rays-and-fog-in-the-early-mo.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 2.894361336992006,
+     "stages": {
+      "read": 0.00011603700113482773,
+      "num_groups": 3.285901038907468e-05,
+      "decode_pixels": 0.03450116100430023,
+      "predict": 2.837134009998408,
+      "rank": 0.022021671989932656,
+      "benefit": 3.4580007195472717e-06,
+      "reorder": 0.0001551850000396371,
+      "write": 0.00017913900956045836
+     }
+    },
+    {
+     "name": "04-1986-toyota-corolla-levin-1600gt-rear.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 3,
+     "seconds": 0.7833446669974364,
+     "stages": {
+      "read": 4.084598913323134e-05,
+      "num_groups": 7.598995580337942e-06,
+      "decode_pixels": 0.005014352995203808,
+      "predict": 0.7778163230104838,
+      "rank": 0.00023499999952036887,
+      "benefit": 3.677007043734193e-06,
+      "reorder": 3.8350000977516174e-05,
+      "write": 0.00011895000352524221
+     }
+    },
+    {
+     "name": "10-goru-bihu-at-mangaldai.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 40,
+     "seconds": 2.881429825007217,
+     "stages": {
+      "read": 0.00013223799760453403,
+      "num_groups": 4.632500349543989e-05,
+      "decode_pixels": 0.0351564049924491,
+      "predict": 2.825314494999475,
+      "rank": 0.020027125006890856,
+      "benefit": 3.583001671358943e-06,
+      "reorder": 0.000250759010668844,
+      "write": 0.0003491469979053363
+     }
+    },
+    {
+     "name": "08-edgar-brandt-gate-at-casa-de-serralves-0.jxl",
+     "status": "reordered",
+     "error": null,
+     "num_groups": 4,
+     "seconds": 1.2480400019994704,
+     "stages": {
+      "read": 4.22329903813079e-05,
+      "num_groups": 9.665003744885325e-06,
+      "decode_pixels": 0.007239537007990293,
+      "predict": 1.2401380369992694,
+      "rank": 0.00036568299401551485,
+      "benefit": 3.60699777957052e-06,
+      "reorder": 4.651700146496296e-05,
+      "write": 0.0001222970022354275
+     }
+    }
+   ]
+  }
+ ]
+}
