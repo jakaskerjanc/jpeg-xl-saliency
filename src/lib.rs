@@ -132,6 +132,14 @@ mod reorder_pyfn {
                 "order must be a permutation of 0..num_hf_groups(data)",
             ));
         }
+        // Not reorderable -> byte-identical pass-through. A single-group
+        // multi-pass (progressive) file still parses (one section per pass),
+        // so without this it would fall through to a container rebuild that
+        // changes the bytes (e.g. merging jxlp boxes) despite reordering
+        // nothing.
+        if n <= 1 {
+            return Ok(pyo3::types::PyBytes::new_bound(py, data).into_any().unbind());
+        }
 
         // Everything past this point operates on possibly-malformed bytes;
         // the reorder core uses asserts/unwraps in a few edge cases (Task

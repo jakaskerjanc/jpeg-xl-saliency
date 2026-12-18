@@ -78,3 +78,19 @@ def test_reorder_passes_malformed_input_through_unchanged(data, capfd):
 
     captured = capfd.readouterr()
     assert captured.err == "", f"unexpected stderr from reorder: {captured.err!r}"
+
+
+def test_single_group_progressive_passes_through_unchanged():
+    """Regression (found by the corpus e2e test): a single-group *progressive*
+    file has several sections (one per pass), so it parses fine, yet
+    num_hf_groups is 1. reorder(x, [0]) used to rebuild the container anyway
+    (merging jxlp boxes: 40 bytes shorter). Not-reorderable input must come
+    back byte-identical."""
+    import corpus_util as cu
+    if not cu.tools_available():
+        pytest.skip("needs cjxl")
+    tiny = next(i for i in cu.load_manifest() if max(i.width, i.height) <= 256)
+    data = cu.encode(tiny, "progressive").read_bytes()
+    assert _reorder.num_hf_groups(data) == 1
+    assert _reorder.reorder(data, [0]) == data
+    assert _reorder.reorder(data, []) == data
