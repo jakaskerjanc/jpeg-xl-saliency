@@ -94,9 +94,10 @@ def encode_all(images, modes, workers: int | None = None) -> dict[tuple[str, str
 
 
 def decode_pixels(path: Path) -> np.ndarray:
-    """Decode a .jxl with `djxl` to a pixel array (via PNG)."""
+    """Decode a .jxl with `djxl` to a pixel array (via PNM: ~6x faster than PNG
+    on large images, identical pixels, PGM for grayscale)."""
     with tempfile.TemporaryDirectory() as d:
-        png = Path(d) / "out.png"
+        png = Path(d) / "out.pnm"
         subprocess.run(["djxl", str(path), str(png), "--quiet"], check=True, capture_output=True)
         with Image.open(png) as im:
             return np.asarray(im).copy()
@@ -106,8 +107,22 @@ def expected_groups(img: CorpusImage) -> int:
     return math.ceil(img.width / GROUP) * math.ceil(img.height / GROUP)
 
 
+# The TOC permutation encoder (src/toc.rs MAX_L = 10) handles at most
+# 2^10 - 1 sections per frame; larger frames are passed through unchanged.
+MAX_SECTIONS = 1023
+# cjxl -p (libjxl 0.13) writes 3 passes; every other mode here writes 1.
+PASSES = {"progressive": 3}
+
+
+def expected_sections(img: CorpusImage, mode: str) -> int:
+    """2 (DC global + AC global) + DC groups (2048 px) + HF groups × passes."""
+    dc = math.ceil(img.width / (8 * GROUP)) * math.ceil(img.height / (8 * GROUP))
+    return 2 + dc + expected_groups(img) * PASSES.get(mode, 1)
+
+
 def expected_reorderable(img: CorpusImage, mode: str) -> bool:
-    return mode != "lossless" and max(img.width, img.height) > GROUP
+    return (mode != "lossless" and max(img.width, img.height) > GROUP
+            and expected_sections(img, mode) <= MAX_SECTIONS)
 
 
 class GaussianFakeModel:
