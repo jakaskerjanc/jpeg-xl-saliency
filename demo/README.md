@@ -1,6 +1,6 @@
 # Progressive demo
 
-Requires libjxl >=0.12 `djxl`.
+Requires libjxl >=0.13 `djxl`.
 
 ```bash
 python demo/render_progressive.py in.jxl demo/orig

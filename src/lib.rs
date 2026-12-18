@@ -138,7 +138,7 @@ mod reorder_pyfn {
         // changes the bytes (e.g. merging jxlp boxes) despite reordering
         // nothing.
         if n <= 1 {
-            return Ok(pyo3::types::PyBytes::new_bound(py, data).into_any().unbind());
+            return Ok(pyo3::types::PyBytes::new(py, data).into_any().unbind());
         }
 
         // Everything past this point operates on possibly-malformed bytes;
@@ -166,7 +166,7 @@ mod reorder_pyfn {
         std::panic::set_hook(prev_hook);
 
         let out: Vec<u8> = result.unwrap_or_else(|_| data.to_vec());
-        Ok(pyo3::types::PyBytes::new_bound(py, &out).into_any().unbind())
+        Ok(pyo3::types::PyBytes::new(py, &out).into_any().unbind())
     }
 }
 use reorder_pyfn::py_reorder;
