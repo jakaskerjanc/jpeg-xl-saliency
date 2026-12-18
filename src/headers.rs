@@ -245,6 +245,15 @@ impl std::fmt::Display for Unsupported {
 
 impl std::error::Error for Unsupported {}
 
+/// The image header's orientation field (1-8), or `None` if the header
+/// can't be parsed.
+pub fn orientation(codestream: &[u8]) -> Option<u32> {
+    let mut bitstream = Bitstream::new(codestream);
+    ImageHeader::parse(&mut bitstream, ())
+        .ok()
+        .map(|h| h.metadata.orientation)
+}
+
 /// Parse a raw JXL codestream (see `container::to_codestream`) far enough
 /// to locate the first frame's TOC and describe its section byte-layout.
 pub fn parse(codestream: &[u8]) -> Result<SectionTable, Unsupported> {

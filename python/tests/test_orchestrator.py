@@ -55,3 +55,35 @@ def test_unsupported_group_size_mismatch_raises(tmp_path):
     msg = str(excinfo.value)
     assert "64" in msg
     assert "16" in msg
+
+
+def test_timings_recorded_for_reorder(tmp_path):
+    from jxl_saliency.orchestrator import STAGES
+    timings = {}
+    res = reorder_by_saliency(FIX / "multigroup_container.jxl", tmp_path / "out.jxl",
+                              model=HotCornerModel(), min_benefit=0.0, timings=timings)
+    assert res.status is Status.REORDERED
+    assert set(timings) == set(STAGES)
+    assert all(v >= 0 for v in timings.values())
+
+
+def test_timings_early_return(tmp_path):
+    timings = {}
+    res = reorder_by_saliency(FIX / "single_group.jxl", tmp_path / "out.jxl",
+                              model=HotCornerModel(), timings=timings)
+    assert res.status is Status.NOT_REORDERABLE
+    assert set(timings) == {"read", "num_groups"}
+
+
+def test_timings_no_benefit_records_write(tmp_path):
+    timings = {}
+    res = reorder_by_saliency(FIX / "multigroup_container.jxl", tmp_path / "out.jxl",
+                              model=HotCornerModel(), min_benefit=1.1, timings=timings)
+    assert res.status is Status.NO_BENEFIT
+    assert "write" in timings and "reorder" not in timings
+
+
+def test_timings_default_none_unchanged(tmp_path):
+    res = reorder_by_saliency(FIX / "multigroup_container.jxl", tmp_path / "out.jxl",
+                              model=HotCornerModel(), min_benefit=0.0)
+    assert res.status is Status.REORDERED
