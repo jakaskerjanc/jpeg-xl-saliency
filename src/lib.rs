@@ -55,6 +55,27 @@ fn num_hf_groups(data: &[u8]) -> usize {
     }
 }
 
+/// The image's orientation (1-8, EXIF semantics) from the JXL image header.
+///
+/// Pixels decoded for display (djxl, Pillow) are already rotated by this, but
+/// HF groups are laid out on the *coded* grid, so callers ranking groups from
+/// a displayed-image heatmap must map it back. Infallible like
+/// `num_hf_groups`: malformed input returns 1 and never prints a panic.
+#[pyfunction]
+fn orientation(data: &[u8]) -> u32 {
+    let prev_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let (codestream, _wrapping) = container::to_codestream(data);
+        headers::orientation(&codestream)
+    }));
+    std::panic::set_hook(prev_hook);
+    match result {
+        Ok(Some(o)) if (1..=8).contains(&o) => o,
+        _ => 1,
+    }
+}
+
 /// Reorder the HF (VarDCT) group sections of `data` according to `order`,
 /// where `order[i]` is the source group index placed at destination slot `i`.
 ///
@@ -146,6 +167,7 @@ use reorder_pyfn::py_reorder;
 fn _reorder(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(num_hf_groups, m)?)?;
+    m.add_function(wrap_pyfunction!(orientation, m)?)?;
     m.add_function(wrap_pyfunction!(py_reorder, m)?)?;
     Ok(())
 }

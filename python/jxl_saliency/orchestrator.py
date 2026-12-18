@@ -11,9 +11,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from ._reorder import num_hf_groups, reorder
+from ._reorder import num_hf_groups, orientation, reorder
 from .pixels import load_rgb
-from .saliency import SaliencyModel, expected_benefit, rank_groups
+from .saliency import SaliencyModel, expected_benefit, rank_groups, to_coded_orientation
 
 
 class Status(str, Enum):
@@ -83,6 +83,14 @@ def reorder_by_saliency(in_path, out_path, *, model: SaliencyModel | None = None
         _dump_heatmap(heatmap, dump_map)
     if n <= 1:
         return ReorderResult(Status.NOT_REORDERABLE, n, 0.0)
+
+    # The model saw the displayed (upright) image; groups live on the coded
+    # grid. Undo the header orientation so group indices line up.
+    o = orientation(data)
+    if o != 1:
+        heatmap = to_coded_orientation(np.asarray(heatmap), o)
+        if o >= 5:  # 90°/270° variants swap the axes
+            w, h = h, w
 
     cols, rows = math.ceil(w / group_size), math.ceil(h / group_size)
     if cols * rows != n:

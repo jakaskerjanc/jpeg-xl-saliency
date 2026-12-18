@@ -19,6 +19,28 @@ def _resize_nn(hm: np.ndarray, out_h: int, out_w: int) -> np.ndarray:
     return hm[ys][:, xs]
 
 
+def to_coded_orientation(hm: np.ndarray, orientation: int) -> np.ndarray:
+    """Map a 2-D array from *displayed* orientation back to the *coded*
+    (stored) orientation, i.e. undo EXIF/JXL `orientation` (1-8)."""
+    if orientation == 1:
+        return hm
+    if orientation == 2:
+        return hm[:, ::-1]
+    if orientation == 3:
+        return hm[::-1, ::-1]
+    if orientation == 4:
+        return hm[::-1, :]
+    if orientation == 5:
+        return hm.T
+    if orientation == 6:
+        return np.rot90(hm, 1)    # displayed = stored rotated 90° CW
+    if orientation == 7:
+        return hm[::-1, ::-1].T
+    if orientation == 8:
+        return np.rot90(hm, -1)   # displayed = stored rotated 90° CCW
+    raise ValueError(f"orientation must be 1-8, got {orientation}")
+
+
 def rank_groups(heatmap: np.ndarray, width: int, height: int,
                 group_size: int = 256) -> list[int]:
     hm = np.asarray(heatmap, dtype=np.float64)
