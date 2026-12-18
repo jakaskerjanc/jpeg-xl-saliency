@@ -18,7 +18,7 @@ fn container_roundtrip_pixel_identical() {
     for name in ["multigroup_container.jxl", "multigroup_bare.jxl"] {
         let f = load_fixture(name);
         let (cs, w) = to_codestream(&f);
-        let rebuilt = from_codestream(&cs, w);
+        let rebuilt = from_codestream(&cs, &w);
         let a = decode_rgba(&f);
         let b = decode_rgba(&rebuilt);
         assert_eq!(a, b, "pixel mismatch after container roundtrip: {name}");
@@ -93,7 +93,7 @@ fn identity_order_is_pixel_identical() {
         let st = parse(&cs).unwrap();
         let identity: Vec<u32> = (0..st.num_groups as u32).collect();
         let out_cs = reorder_codestream(&cs, &identity).unwrap();
-        let out = jxl_saliency_reorder::container::from_codestream(&out_cs, w);
+        let out = jxl_saliency_reorder::container::from_codestream(&out_cs, &w);
         assert_eq!(
             decode_rgba(&load_fixture(name)),
             decode_rgba(&out),
@@ -135,7 +135,7 @@ fn lossless_invariant_arbitrary_orders() {
         for seed in 0..8u64 {
             let order = shuffled(st.num_groups, seed);
             let out_cs = reorder_codestream(&cs, &order).unwrap();
-            let out = jxl_saliency_reorder::container::from_codestream(&out_cs, w);
+            let out = jxl_saliency_reorder::container::from_codestream(&out_cs, &w);
             assert_eq!(reference, decode_rgba(&out), "{name} seed {seed}");
         }
     }
@@ -177,7 +177,7 @@ fn container_output_decodes_with_libjxl_djxl() {
     let st = parse(&cs).unwrap();
     let identity: Vec<u32> = (0..st.num_groups as u32).collect();
     let out_cs = reorder_codestream(&cs, &identity).unwrap();
-    let out = from_codestream(&out_cs, w);
+    let out = from_codestream(&out_cs, &w);
     let dir = std::env::temp_dir();
     let inp = dir.join("ftyp_regression_in.jxl");
     let outp = dir.join("ftyp_regression_out.ppm");

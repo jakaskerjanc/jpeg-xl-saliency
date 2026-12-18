@@ -45,3 +45,23 @@ def test_malformed_bytes_pass_through():
     data = b"not a jxl file at all"
     out = _reorder.reorder(data, [0])
     assert out == data
+
+
+JPEG_FIX = FIX / "metadata_jpeg.jxl"
+
+
+@pytest.mark.skipif(shutil.which("djxl") is None, reason="needs libjxl >=0.13 djxl")
+def test_jpeg_reconstruction_survives_reorder(tmp_path):
+    """Issue #3: a JXL transcoded losslessly from a JPEG (`jbrd` box) must
+    still give back the original JPEG byte-for-byte after reordering."""
+    data = JPEG_FIX.read_bytes()
+    n = _reorder.num_hf_groups(data)
+    assert n > 1
+    out = _reorder.reorder(data, list(range(n))[::-1])
+    assert out != data
+    src = tmp_path / "re.jxl"
+    src.write_bytes(out)
+    jpg = tmp_path / "re.jpg"
+    subprocess.run(["djxl", str(src), str(jpg), "--quiet"], check=True, capture_output=True)
+    assert jpg.read_bytes() == (FIX / "metadata_jpeg.jpg").read_bytes()
+
