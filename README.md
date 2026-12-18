@@ -164,7 +164,7 @@ front, so a silent pass-through cannot pass. Encodes are cached in
 
 ```bash
 .venv/bin/python bench/perf.py run --model fake       # ~5 min, 10 passes
-.venv/bin/python bench/perf.py run --model deepgaze   # ~10 min, 3 passes
+.venv/bin/python bench/perf.py run --model deepgaze   # ~8 min, 5 passes
 .venv/bin/python bench/perf.py compare before.json after.json
 ```
 
@@ -172,15 +172,48 @@ front, so a silent pass-through cannot pass. Encodes are cached in
 then every image once per pass, in a shuffled order each pass — through the same
 code as the CLI's folder mode. `--model fake` replaces DeepGaze with an instant
 stand-in so everything *except* the model is measured; `--model deepgaze` is
-the real end-to-end cost. Results (raw per-file, per-stage timings plus the
-machine, power profile and git commit) go to `bench/results/` (gitignored —
-copy a file elsewhere to keep it as a baseline).
+the real end-to-end cost. Pass 1 is a warm-up: it is kept in the result and
+shown as the "cold folder run", but medians and spreads use the later passes.
+Results (raw per-file, per-stage timings plus the machine, power profile,
+decoder, tool versions, git commit and thermal state) go to `bench/results/`
+(gitignored).
 
 `compare A B` prints the median per pass and per stage for both runs and marks a
 change `slower`/`faster` only if it exceeds both runs' spread (inter-quartile
-range across passes) **and** 5 %. It warns when the two runs came from different
-machines, power profiles, thread counts, Python or torch versions.
+range across passes) **and** 5 %. It warns when the two runs differ in machine,
+power profile, thread count, Python/torch version, pixel decoder, cjxl/djxl
+version, image set or corpus mode; when either run came from a tree with
+uncommitted changes; and when either run was thermally throttled for more than
+1 % of its measured time.
 
-For a fair before/after comparison: same machine, plugged in, same power
-profile, same `.venv` (same Python and torch); between the two runs only rebuild
-the extension (`maturin develop`) or check out the other commit.
+### Baselines
+
+Reference results live in `bench/baselines/` (committed), named
+`<date>-<what>-<model>.json`. To measure a change, run the benchmark on the
+branch and compare against the matching baseline, or — better, since baselines
+age with the machine and the OS — run both commits back to back:
+
+```bash
+git checkout main && maturin develop --release
+.venv/bin/python bench/perf.py run --model fake --out /tmp/before.json
+git checkout my-branch && maturin develop --release
+.venv/bin/python bench/perf.py run --model fake --out /tmp/after.json
+.venv/bin/python bench/perf.py compare /tmp/before.json /tmp/after.json
+```
+
+Paste the `compare` table into the pull request description. Commit a new
+baseline only when it marks a point worth comparing against later (a release,
+a dependency bump).
+
+### Fair runs and heat
+
+Same machine, plugged in, same power profile, same `.venv`; between the two
+runs only rebuild the extension or check out the other commit. Run on a clean
+tree (commit first) so the recorded commit is what ran.
+
+Laptops throttle under sustained load, which inflates later passes. Each pass
+records how long the CPU was throttled and its peak temperature (Linux; read
+from `/sys`), and `summary` prints them. If `compare` warns about throttling,
+re-run with `--cooldown 60` (wait before each pass until the CPU is at or below
+60 °C, up to 10 min), close other heavy programs, and let the machine cool
+between the two runs.
