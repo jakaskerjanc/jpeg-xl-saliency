@@ -15,7 +15,9 @@ Each pass records how long the CPU was thermally throttled and its peak
 temperature; `--cooldown C` waits for the CPU to cool to C °C before each pass.
 
 `compare` reports the median change per metric and flags it only when it is
-larger than both runs' spread (IQR across passes) and larger than 5 %.
+larger than both runs' spread (IQR across passes) and larger than 5 %. It
+warns when the runs differ in environment or settings, came from a dirty
+tree, or were throttled by noticeably different amounts.
 """
 from __future__ import annotations
 
@@ -51,7 +53,7 @@ FLAG_PCT = 5.0
 ENV_FIELDS = ("cpu_model", "cpu_count", "torch_threads", "device", "power_profile",
               "on_ac", "python", "torch", "decoder", "djxl", "cjxl")
 SETTINGS_FIELDS = ("model", "images", "corpus_mode", "warmup_passes")
-THROTTLE_WARN_PCT = 1.0
+THROTTLE_WARN_PCT = 1.0   # warn when A and B differ by more than this many points
 
 
 # ---------------------------------------------------------------- environment
@@ -189,7 +191,7 @@ class PeakTemp:
 
 def environment(device: str, torch_mod) -> dict:
     import numpy
-    dirty = _sh("git", "status", "--porcelain")
+    dirty = _sh("git", "status", "--porcelain", "--untracked-files=no")
     return {
         "git_commit": _sh("git", "rev-parse", "HEAD"),
         "git_dirty": bool(dirty),
@@ -223,7 +225,7 @@ def _make_model(model: str, device: str, threads: int | None):
 
 def _default_out(model: str) -> Path:
     commit = (_sh("git", "rev-parse", "--short", "HEAD") or "nogit")
-    if _sh("git", "status", "--porcelain"):
+    if _sh("git", "status", "--porcelain", "--untracked-files=no"):
         commit += "-dirty"
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     return REPO / "bench" / "results" / f"{ts}-{commit}-{model}.json"
@@ -337,6 +339,11 @@ def throttled_pct(result: dict) -> float | None:
     return sum(ms) / 1000 / wall * 100 if wall else 0.0
 
 
+def _peak(result: dict) -> str:
+    peaks = [p["peak_temp_c"] for p in measured_passes(result) if p.get("peak_temp_c") is not None]
+    return f"{max(peaks):.0f} °C" if peaks else "unknown"
+
+
 def _thermal_line(result: dict) -> str:
     pct = throttled_pct(result)
     peaks = [p["peak_temp_c"] for p in measured_passes(result) if p.get("peak_temp_c") is not None]
@@ -394,10 +401,14 @@ def compare(a: Path, b: Path) -> str:
         if r["env"].get("git_dirty"):
             lines.append(f"WARNING: {label} was run with uncommitted changes "
                          f"(commit {str(r['env'].get('git_commit'))[:7]} is not what ran)")
-        pct = throttled_pct(r)
-        if pct is not None and pct > THROTTLE_WARN_PCT:
-            lines.append(f"WARNING: {label} was CPU-throttled for {pct:.1f}% of measured time; "
-                         "its timings are inflated (try --cooldown, AC power, a cooler room)")
+    pa, pb = throttled_pct(ra), throttled_pct(rb)
+    if pa is not None and pb is not None:
+        # Equal throttling slows both runs alike; only a difference biases the result.
+        if abs(pa - pb) > THROTTLE_WARN_PCT:
+            lines.append(f"WARNING: throttling differs: A {pa:.1f}% vs B {pb:.1f}% of measured "
+                         "time (try --cooldown, AC power, letting the machine cool between runs)")
+        lines.append(f"thermal: A throttled {pa:.1f}%, peak {_peak(ra)}; "
+                     f"B throttled {pb:.1f}%, peak {_peak(rb)}")
     if lines:
         lines.append("")
     lines += [f"A: {a}", f"B: {b}", "",

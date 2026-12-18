@@ -217,18 +217,36 @@ def _throttled(path, ms_per_pass, peak=95.0):
     return _edit(path, fn)
 
 
-def test_compare_warns_when_throttled(perf, tmp_path):
+def test_compare_warns_when_throttling_differs(perf, tmp_path):
     a = _throttled(_result(tmp_path, "a", [10, 10, 10]), 0)
     b = _throttled(_result(tmp_path, "b", [10, 10, 10]), 500)   # 5 % of 10 s
     rep = perf.compare(a, b)
-    assert "WARNING: B was CPU-throttled for 5.0% of measured time" in rep
-    assert "A was CPU-throttled" not in rep
+    assert "WARNING: throttling differs: A 0.0% vs B 5.0% of measured time" in rep
 
 
-def test_compare_no_throttle_warning_under_1pct_or_unknown(perf, tmp_path):
-    a = _throttled(_result(tmp_path, "a", [10, 10, 10]), 50)    # 0.5 %
+def test_compare_equal_throttling_is_info_not_warning(perf, tmp_path):
+    """A laptop that throttles the same amount in both runs biases neither."""
+    a = _throttled(_result(tmp_path, "a", [10, 10, 10]), 600)
+    b = _throttled(_result(tmp_path, "b", [10, 10, 10]), 650)
+    rep = perf.compare(a, b)
+    assert "WARNING" not in rep
+    assert "thermal: A throttled 6.0%, peak 95 °C; B throttled 6.5%, peak 95 °C" in rep
+
+
+def test_compare_no_thermal_line_when_unknown(perf, tmp_path):
+    a = _throttled(_result(tmp_path, "a", [10, 10, 10]), 50)
     b = _result(tmp_path, "b", [10, 10, 10])                    # old result: no field
-    assert "throttled" not in perf.compare(a, b)
+    rep = perf.compare(a, b)
+    assert "throttl" not in rep and "WARNING" not in rep
+
+
+def test_git_dirty_ignores_untracked_files(perf, monkeypatch):
+    """Writing a result file into the repo must not mark the next run dirty."""
+    calls = []
+    monkeypatch.setattr(perf, "_sh", lambda *cmd: calls.append(cmd) or "")
+    perf.environment("cpu", None)
+    status = [c for c in calls if c[:2] == ("git", "status")]
+    assert status and all("--untracked-files=no" in c for c in status)
 
 
 def test_wait_cool_waits_until_target(perf, monkeypatch):

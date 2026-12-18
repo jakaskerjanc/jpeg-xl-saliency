@@ -183,8 +183,11 @@ change `slower`/`faster` only if it exceeds both runs' spread (inter-quartile
 range across passes) **and** 5 %. It warns when the two runs differ in machine,
 power profile, thread count, Python/torch version, pixel decoder, cjxl/djxl
 version, image set or corpus mode; when either run came from a tree with
-uncommitted changes; and when either run was thermally throttled for more than
-1 % of its measured time.
+uncommitted changes (untracked files don't count); and when the two runs were
+thermally throttled by amounts more than 1 point apart. Both runs' throttling
+and peak temperature are always printed: a laptop that throttles equally in
+both runs biases neither (this repo's reference laptop throttles ~6 % under
+DeepGaze no matter what).
 
 ### Baselines
 
@@ -213,7 +216,7 @@ tree (commit first) so the recorded commit is what ran.
 
 Laptops throttle under sustained load, which inflates later passes. Each pass
 records how long the CPU was throttled and its peak temperature (Linux; read
-from `/sys`), and `summary` prints them. If `compare` warns about throttling,
+from `/sys`), and `summary` prints them. If `compare` warns that throttling differs,
 re-run with `--cooldown 60` (wait before each pass until the CPU is at or below
 60 °C, up to 10 min), close other heavy programs, and let the machine cool
 between the two runs.
