@@ -37,7 +37,11 @@ import corpus_util as cu  # noqa: E402
 from jxl_saliency.batch import reorder_files  # noqa: E402
 from jxl_saliency.orchestrator import STAGES  # noqa: E402
 
-DEFAULT_PASSES = {"deepgaze": 3, "fake": 10}
+# Pass 1 is a warm-up (first torch call, cold caches): kept in the JSON and
+# shown as the "cold folder run", but left out of medians and spreads. So
+# deepgaze measures 4 passes by default, fake 9.
+DEFAULT_PASSES = {"deepgaze": 5, "fake": 10}
+WARMUP_PASSES = 1
 CORPUS_MODE = "lossy"
 FLAG_PCT = 5.0
 ENV_FIELDS = ("cpu_model", "cpu_count", "torch_threads", "device", "power_profile",
@@ -161,6 +165,7 @@ def run(model: str, passes: int | None = None, device: str = "cpu", threads: int
         "env": environment(device, torch_mod),
         "settings": {"model": model, "passes": passes, "seed": seed,
                      "corpus_mode": CORPUS_MODE, "min_benefit": 0.0,
+                     "warmup_passes": WARMUP_PASSES,
                      "images": len(images)},
         "startup_s": startup,
         "passes": result_passes,
@@ -175,11 +180,19 @@ def run(model: str, passes: int | None = None, device: str = "cpu", threads: int
 
 # -------------------------------------------------------------------- metrics
 
+def measured_passes(result: dict) -> list[dict]:
+    """Passes used for statistics: all but the warm-up pass(es), unless that
+    would leave none."""
+    passes = result["passes"]
+    return passes[WARMUP_PASSES:] if len(passes) > WARMUP_PASSES else passes
+
+
 def metric_series(result: dict) -> dict[str, list[float]]:
-    """Per-pass values: `total` = pass wall time, each stage = sum over files."""
-    series = {"total": [p["wall_s"] for p in result["passes"]]}
+    """Per measured pass: `total` = pass wall time, each stage = sum over files."""
+    passes = measured_passes(result)
+    series = {"total": [p["wall_s"] for p in passes]}
     for s in STAGES:
-        series[s] = [sum(f["stages"].get(s, 0.0) for f in p["files"]) for p in result["passes"]]
+        series[s] = [sum(f["stages"].get(s, 0.0) for f in p["files"]) for p in passes]
     return series
 
 
@@ -192,13 +205,15 @@ def _iqr(xs: list[float]) -> float:
 
 def summary(result: dict) -> str:
     s = result["settings"]
-    passes = result["passes"]
+    passes = measured_passes(result)
     walls = [p["wall_s"] for p in passes]
-    lines = [f"model {s['model']}, {s['images']} images, {len(passes)} passes",
+    n_warm = len(result["passes"]) - len(passes)
+    lines = [f"model {s['model']}, {s['images']} images, {len(result['passes'])} passes "
+             f"({n_warm} warm-up + {len(passes)} measured)",
              f"startup (imports + model load): {result['startup_s']:.2f} s",
-             f"pass 1 (cold folder run): {walls[0]:.2f} s",
-             f"median pass: {st.median(walls):.2f} s  (IQR {_iqr(walls):.2f} s)",
-             "", "per-stage median of per-pass sums:"]
+             f"pass 1 (cold folder run): {result['passes'][0]['wall_s']:.2f} s",
+             f"median measured pass: {st.median(walls):.2f} s  (IQR {_iqr(walls):.2f} s)",
+             "", "per-stage median of per-pass sums (measured passes):"]
     for name, xs in metric_series(result).items():
         if name != "total" and any(xs):
             lines.append(f"  {name:<14} {st.median(xs):8.3f} s")
@@ -255,7 +270,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="benchmark the corpus as a folder")
     r.add_argument("--model", choices=["deepgaze", "fake"], required=True)
-    r.add_argument("--passes", type=int, help="default: 3 deepgaze, 10 fake")
+    r.add_argument("--passes", type=int, help="default: 5 deepgaze, 10 fake (pass 1 is warm-up)")
     r.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
     r.add_argument("--threads", type=int, help="torch.set_num_threads (deepgaze)")
     r.add_argument("--seed", type=int, default=0)

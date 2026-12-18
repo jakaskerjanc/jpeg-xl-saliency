@@ -135,3 +135,24 @@ def test_compare_warns_on_env_diff(perf, tmp_path):
 def test_compare_no_warning_when_same_env(perf, tmp_path):
     rep = perf.compare(_result(tmp_path, "a", [10]), _result(tmp_path, "b", [10]))
     assert "WARNING" not in rep
+
+
+# ---- review fix: pass 1 is warm-up ------------------------------------------
+
+def test_first_pass_is_warmup_excluded_from_stats(perf):
+    r = {"passes": [{"wall_s": t, "files": []} for t in (114.7, 82.3, 95.0)]}
+    assert perf.metric_series(r)["total"] == [82.3, 95.0]
+    single = {"passes": [{"wall_s": 10.0, "files": []}]}
+    assert perf.metric_series(single)["total"] == [10.0]   # nothing to drop
+
+
+def test_compare_catches_uniform_15pct_slowdown_on_real_deepgaze_shape(perf, tmp_path):
+    """Reviewer's scenario: the real 3-pass DeepGaze baseline (cold first
+    pass) scaled by 1.15 used to be reported as '~same'."""
+    a = _result(tmp_path, "a", [114.7, 82.3, 95.0])
+    b = _result(tmp_path, "b", [t * 1.15 for t in (114.7, 82.3, 95.0)])
+    assert _row(perf.compare(a, b), "total")[-1] == "slower"
+
+
+def test_deepgaze_default_passes(perf):
+    assert perf.DEFAULT_PASSES == {"deepgaze": 5, "fake": 10}
