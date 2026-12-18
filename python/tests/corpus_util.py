@@ -107,9 +107,6 @@ def expected_groups(img: CorpusImage) -> int:
     return math.ceil(img.width / GROUP) * math.ceil(img.height / GROUP)
 
 
-# The TOC permutation encoder (src/toc.rs MAX_L = 10) handles at most
-# 2^10 - 1 sections per frame; larger frames are passed through unchanged.
-MAX_SECTIONS = 1023
 # cjxl -p (libjxl 0.13) writes 3 passes; every other mode here writes 1.
 PASSES = {"progressive": 3}
 
@@ -121,8 +118,7 @@ def expected_sections(img: CorpusImage, mode: str) -> int:
 
 
 def expected_reorderable(img: CorpusImage, mode: str) -> bool:
-    return (mode != "lossless" and max(img.width, img.height) > GROUP
-            and expected_sections(img, mode) <= MAX_SECTIONS)
+    return mode != "lossless" and max(img.width, img.height) > GROUP
 
 
 class GaussianFakeModel:

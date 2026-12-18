@@ -58,8 +58,9 @@ use crate::toc::{self, BitReader, BitWriter};
 /// Rebuild `codestream` with its HF `GroupPass` sections physically
 /// reordered so that, within each pass, group `hf_group_order[i]` becomes
 /// the `i`-th HF section on disk. `hf_group_order` must be a permutation of
-/// `0..num_groups`. Passing the identity order (`0..num_groups`) yields a
-/// codestream that decodes identically to the input.
+/// `0..num_groups`. An order that reproduces the input's current section
+/// layout (the identity, for a file without a TOC permutation) returns the
+/// input codestream unchanged.
 pub fn reorder_codestream(
     codestream: &[u8],
     hf_group_order: &[u32],
@@ -88,16 +89,6 @@ pub fn reorder_codestream(
     let num_sections = st.num_sections;
     debug_assert_eq!(num_sections, prefix + st.num_groups * st.num_passes);
 
-    // I1 (final-review fix wave): `write_permutation` (skip = 0, so its `m`
-    // is exactly `num_sections`) panics past `toc::max_encodable_sections()`
-    // sections -- fail gracefully here, before ever attempting the write,
-    // rather than letting that panic happen and get silently swallowed by
-    // the PyO3-boundary `catch_unwind` as a no-op pass-through while
-    // `num_hf_groups` (see `src/lib.rs`) still claimed the frame was
-    // reorderable. `num_hf_groups` applies this exact same bound so the two
-    // functions never disagree.
-    check_sections_encodable(num_sections)?;
-
     // physical_to_natural[phys] = natural section index whose data will live
     // at physical slot `phys` in the rebuilt file.
     let mut physical_to_natural: Vec<usize> = Vec::with_capacity(num_sections);
@@ -124,6 +115,25 @@ pub fn reorder_codestream(
                 "internal error: physical_to_natural is not a valid permutation".to_string(),
             ));
         }
+    }
+
+    // Nothing moves: the requested layout is the input's own. Return the
+    // input as is (the caller then returns the original file untouched)
+    // rather than re-encoding an equivalent TOC.
+    let input_physical_to_natural: Vec<usize> = match &st.permutation {
+        Some(p_in) => {
+            let mut inv = vec![usize::MAX; num_sections];
+            for (nat, &phys) in p_in.iter().enumerate() {
+                if let Some(slot) = inv.get_mut(phys as usize) {
+                    *slot = nat;
+                }
+            }
+            inv
+        }
+        None => (0..num_sections).collect(),
+    };
+    if physical_to_natural == input_physical_to_natural {
+        return Ok(codestream.to_vec());
     }
 
     // P[natural] = physical: the inverse mapping, in the natural->physical
@@ -170,7 +180,41 @@ pub fn reorder_codestream(
         out.extend_from_slice(blob);
     }
 
+    // Self-check before handing the bytes out: re-read our own output and
+    // confirm it carries exactly the input's sections. On any mismatch the
+    // caller passes the input through unchanged.
+    verify_reordered(codestream, &out)?;
     Ok(out)
+}
+
+/// Checks that `output` is a valid rewrite of `input`: it parses, has the
+/// same frame structure and section sizes, keeps every byte before the
+/// TOC, and every section's bytes are identical to the input's (wherever
+/// the TOC places them). Used by [`reorder_codestream`] on its own output,
+/// like jxltran's `--check_reversible`.
+pub fn verify_reordered(input: &[u8], output: &[u8]) -> Result<(), Unsupported> {
+    let fail = |what: &str| Unsupported::ParseError(format!("self-check failed: {what}"));
+    let a = headers::parse(input)?;
+    let b = headers::parse(output).map_err(|e| fail(&format!("output does not parse ({e})")))?;
+    if (a.num_sections, a.num_groups, a.num_passes, a.num_dc_groups)
+        != (b.num_sections, b.num_groups, b.num_passes, b.num_dc_groups)
+        || a.toc_bit_offset != b.toc_bit_offset
+        || a.sizes != b.sizes
+    {
+        return Err(fail("frame structure or section sizes differ"));
+    }
+    let header_bytes = a.toc_bit_offset / 8;
+    if input[..header_bytes] != output[..header_bytes] {
+        return Err(fail("bytes before the TOC differ"));
+    }
+    let la = build_natural_lookup(&a, input)?;
+    let lb = build_natural_lookup(&b, output).map_err(|e| fail(&e.to_string()))?;
+    for (&(sa, len), &(sb, _)) in la.iter().zip(&lb) {
+        if input[sa..sa + len] != output[sb..sb + len] {
+            return Err(fail("section bytes differ"));
+        }
+    }
+    Ok(())
 }
 
 /// Builds a `natural_index -> (byte_offset, byte_len)` lookup for each
@@ -241,21 +285,6 @@ fn build_natural_lookup(
         .collect())
 }
 
-/// `Err(Unsupported::TooManySections)` if `num_sections` exceeds what
-/// `toc::write_permutation` can encode (`toc::sections_encodable`, see its
-/// doc comment for the `l <= 10` derivation) -- otherwise `Ok(())`.
-/// Extracted as a standalone, directly-unit-testable check (see the `tests`
-/// module below) so I1's boundary behavior doesn't require constructing a
-/// real >1023-section codestream, which would need an image with well over
-/// a thousand 256px HF groups to be a committable test fixture.
-fn check_sections_encodable(num_sections: usize) -> Result<(), Unsupported> {
-    if toc::sections_encodable(num_sections) {
-        Ok(())
-    } else {
-        Err(Unsupported::TooManySections { num_sections })
-    }
-}
-
 /// Copies the first `n_bits` bits of `codestream` verbatim into `w`, using
 /// [`BitReader`] (LSB-first, matching [`BitWriter`]'s convention exactly --
 /// see `toc.rs`'s module doc) so the resulting byte content is bit-for-bit
@@ -276,28 +305,4 @@ fn copy_bits_verbatim(
         remaining -= chunk;
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// I1 (final-review fix wave): `check_sections_encodable` must accept
-    /// exactly `toc::max_encodable_sections()` and reject one past it with
-    /// `Unsupported::TooManySections`, matching `toc::sections_encodable`'s
-    /// own boundary test (`src/toc.rs::sections_encodable_boundary`) --
-    /// this is the guard `reorder_codestream` calls before ever attempting
-    /// `toc::write_permutation`, so the two must agree exactly.
-    #[test]
-    fn check_sections_encodable_boundary() {
-        let max = toc::max_encodable_sections();
-        assert!(check_sections_encodable(max).is_ok());
-
-        match check_sections_encodable(max + 1) {
-            Err(Unsupported::TooManySections { num_sections }) => {
-                assert_eq!(num_sections, max + 1);
-            }
-            other => panic!("expected Err(TooManySections), got {other:?}"),
-        }
-    }
 }

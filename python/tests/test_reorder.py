@@ -45,3 +45,31 @@ def test_malformed_bytes_pass_through():
     data = b"not a jxl file at all"
     out = _reorder.reorder(data, [0])
     assert out == data
+
+
+JPEG_FIX = FIX / "metadata_jpeg.jxl"
+
+
+@pytest.mark.skipif(shutil.which("djxl") is None, reason="needs libjxl >=0.13 djxl")
+def test_jpeg_reconstruction_survives_reorder(tmp_path):
+    """Issue #3: a JXL transcoded losslessly from a JPEG (`jbrd` box) must
+    still give back the original JPEG byte-for-byte after reordering."""
+    data = JPEG_FIX.read_bytes()
+    n = _reorder.num_hf_groups(data)
+    assert n > 1
+    out = _reorder.reorder(data, list(range(n))[::-1])
+    assert out != data
+    src = tmp_path / "re.jxl"
+    src.write_bytes(out)
+    jpg = tmp_path / "re.jpg"
+    subprocess.run(["djxl", str(src), str(jpg), "--quiet"], check=True, capture_output=True)
+    assert jpg.read_bytes() == (FIX / "metadata_jpeg.jpg").read_bytes()
+
+
+@pytest.mark.parametrize("name", ["multigroup_container.jxl", "multigroup_bare.jxl", "metadata_jpeg.jxl"])
+def test_identity_order_returns_input_unchanged(name):
+    """An order that leaves the section layout as it is must not rewrite the
+    file at all (no TOC re-encode, no container rebuild)."""
+    data = (FIX / name).read_bytes()
+    n = _reorder.num_hf_groups(data)
+    assert _reorder.reorder(data, list(range(n))) == data

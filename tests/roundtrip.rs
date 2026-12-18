@@ -18,7 +18,7 @@ fn container_roundtrip_pixel_identical() {
     for name in ["multigroup_container.jxl", "multigroup_bare.jxl"] {
         let f = load_fixture(name);
         let (cs, w) = to_codestream(&f);
-        let rebuilt = from_codestream(&cs, w);
+        let rebuilt = from_codestream(&cs, &w);
         let a = decode_rgba(&f);
         let b = decode_rgba(&rebuilt);
         assert_eq!(a, b, "pixel mismatch after container roundtrip: {name}");
@@ -93,7 +93,7 @@ fn identity_order_is_pixel_identical() {
         let st = parse(&cs).unwrap();
         let identity: Vec<u32> = (0..st.num_groups as u32).collect();
         let out_cs = reorder_codestream(&cs, &identity).unwrap();
-        let out = jxl_saliency_reorder::container::from_codestream(&out_cs, w);
+        let out = jxl_saliency_reorder::container::from_codestream(&out_cs, &w);
         assert_eq!(
             decode_rgba(&load_fixture(name)),
             decode_rgba(&out),
@@ -135,7 +135,7 @@ fn lossless_invariant_arbitrary_orders() {
         for seed in 0..8u64 {
             let order = shuffled(st.num_groups, seed);
             let out_cs = reorder_codestream(&cs, &order).unwrap();
-            let out = jxl_saliency_reorder::container::from_codestream(&out_cs, w);
+            let out = jxl_saliency_reorder::container::from_codestream(&out_cs, &w);
             assert_eq!(reference, decode_rgba(&out), "{name} seed {seed}");
         }
     }
@@ -177,7 +177,7 @@ fn container_output_decodes_with_libjxl_djxl() {
     let st = parse(&cs).unwrap();
     let identity: Vec<u32> = (0..st.num_groups as u32).collect();
     let out_cs = reorder_codestream(&cs, &identity).unwrap();
-    let out = from_codestream(&out_cs, w);
+    let out = from_codestream(&out_cs, &w);
     let dir = std::env::temp_dir();
     let inp = dir.join("ftyp_regression_in.jxl");
     let outp = dir.join("ftyp_regression_out.ppm");
@@ -191,5 +191,57 @@ fn container_output_decodes_with_libjxl_djxl() {
         status.status.success(),
         "djxl refused reordered container output (missing ftyp box?):\n{}",
         String::from_utf8_lossy(&status.stderr)
+    );
+}
+
+/// An order that reproduces the input's current section layout must return
+/// the input codestream unchanged, not a re-encoded TOC. For an
+/// already-permuted file that is its own (center-first) order, not the
+/// identity.
+#[test]
+fn current_layout_order_returns_input_unchanged() {
+    for name in ["multigroup_bare.jxl", "multigroup_permuted.jxl"] {
+        let (cs, _) = to_codestream(&load_fixture(name));
+        let st = parse(&cs).unwrap();
+        let prefix = 2 + st.num_dc_groups;
+        // physical slot -> natural section, then the pass-0 HF groups in
+        // physical order.
+        let mut phys_to_nat = vec![0usize; st.num_sections];
+        match &st.permutation {
+            Some(p) => p.iter().enumerate().for_each(|(nat, &ph)| phys_to_nat[ph as usize] = nat),
+            None => phys_to_nat.iter_mut().enumerate().for_each(|(i, v)| *v = i),
+        }
+        let order: Vec<u32> = phys_to_nat[prefix..prefix + st.num_groups]
+            .iter()
+            .map(|&nat| (nat - prefix) as u32)
+            .collect();
+        let out = reorder_codestream(&cs, &order).unwrap();
+        assert!(out == cs, "{name}: unchanged layout was rewritten");
+    }
+}
+
+/// The self-check `reorder_codestream` runs on its own output: it accepts a
+/// real reorder and rejects output whose sections do not match the input.
+#[test]
+fn verify_reordered_accepts_real_output_and_rejects_tampering() {
+    use jxl_saliency_reorder::reorder::verify_reordered;
+    let (cs, _) = to_codestream(&load_fixture("multigroup_bare.jxl"));
+    let n = parse(&cs).unwrap().num_groups as u32;
+    let out = reorder_codestream(&cs, &(0..n).rev().collect::<Vec<_>>()).unwrap();
+    verify_reordered(&cs, &out).expect("real reorder must verify");
+
+    // One flipped byte inside the last section's payload.
+    let mut flipped = out.clone();
+    let last = flipped.len() - 10;
+    flipped[last] ^= 0x55;
+    assert!(
+        verify_reordered(&cs, &flipped).is_err(),
+        "flipped byte not caught"
+    );
+
+    // A truncated codestream.
+    assert!(
+        verify_reordered(&cs, &out[..out.len() - 1]).is_err(),
+        "truncation not caught"
     );
 }

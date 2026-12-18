@@ -73,3 +73,51 @@ pub fn decode_rgba(data: &[u8]) -> (u32, u32, Vec<u8>) {
     }
     (width, height, rgba)
 }
+
+/// Fully decode a complete `.jxl` file to interleaved 8-bit RGBA with
+/// jxl-rs (the `jxl` crate), the decoder used by Chrome and Firefox. A second
+/// independent oracle next to [`decode_rgba`]: our TOC encoder relies on a
+/// rarely used single-symbol prefix code that at least one other parser
+/// (jxltran) gets wrong, so browser compatibility is checked directly.
+pub fn decode_rgba_jxlrs(data: &[u8]) -> (u32, u32, Vec<u8>) {
+    use jxl::api::{Event, JxlDecoder, JxlDecoderOptions, JxlOutputBuffer, JxlPixelFormat};
+
+    let mut decoder = JxlDecoder::new(JxlDecoderOptions::default());
+    let mut input: &[u8] = data;
+    let mut size = (0usize, 0usize);
+    let mut pixels: Vec<u8> = Vec::new();
+    let mut frame: Option<Vec<u8>> = None;
+    loop {
+        let event = {
+            let mut bufs: Vec<JxlOutputBuffer> = if pixels.is_empty() {
+                Vec::new()
+            } else {
+                vec![JxlOutputBuffer::new(&mut pixels, size.1, size.0 * 4)]
+            };
+            let out = if bufs.is_empty() { None } else { Some(&mut bufs[..]) };
+            decoder.process(&mut input, out, None).expect("jxl-rs decode")
+        };
+        match event {
+            Event::BasicInfo => {
+                let info = decoder.basic_info().expect("basic info");
+                size = info.size;
+                let n_extra = info.extra_channels.len();
+                decoder
+                    .set_pixel_format(JxlPixelFormat::rgba8(n_extra))
+                    .expect("set pixel format");
+                pixels = vec![0u8; size.0 * size.1 * 4];
+            }
+            Event::FrameHeader => {}
+            Event::FrameComplete { .. } => {
+                if frame.is_none() {
+                    frame = Some(pixels.clone());
+                }
+            }
+            Event::Complete => break,
+            Event::NeedMoreInput { size_hint } => {
+                panic!("jxl-rs: unexpected end of input ({size_hint})")
+            }
+        }
+    }
+    (size.0 as u32, size.1 as u32, frame.expect("jxl-rs decoded no frame"))
+}

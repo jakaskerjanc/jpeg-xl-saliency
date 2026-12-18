@@ -10,6 +10,10 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 pyo3 = { version = "0.30", features = ["extension-module"] }
 jxl-oxide = { version = "0.12.6", optional = true }
+# Second, independent test-only decoder: jxl-rs, the decoder Chrome and
+# Firefox ship. Our TOC encoder must be read correctly by the browsers, not
+# only by jxl-oxide and libjxl.
+jxl = { version = "0.8.0", optional = true }
 # Header/TOC-location parsing (Task 4). Pinned to the exact versions jxl-oxide
 # 0.12.6 already resolves in Cargo.lock (see src/headers.rs doc comment for
 # why each is needed): jxl-bitstream for the low-level bit reader used to
@@ -25,4 +29,9 @@ jxl-coding = "1.0.1"
 jxl-oxide-common = "1.0.0"
 
 [features]
-testutil = ["dep:jxl-oxide"]
+testutil = ["dep:jxl-oxide", "dep:jxl"]
+
+# Optimize dependencies in dev/test builds: the jxl-oxide and jxl-rs oracle
+# decoders are 10x+ slower unoptimized, which dominated `cargo test` time.
+[profile.dev.package."*"]
+opt-level = 3
