@@ -35,11 +35,11 @@ def _load_jxl(path: Path) -> np.ndarray:
         except FileNotFoundError as e:
             raise RuntimeError(
                 f"could not decode {path} with '{djxl}'. Install the JXL extra "
-                f"(pip install 'jxl-saliency[jxl]') or a libjxl >=0.12 djxl.\n{e}"
+                f"(pip install 'jxl-saliency[jxl]') or a libjxl >=0.13 djxl.\n{e}"
             ) from e
         if proc.returncode != 0 or not out.exists():
             raise RuntimeError(
                 f"could not decode {path} with '{djxl}'. Install the JXL extra "
-                f"(pip install 'jxl-saliency[jxl]') or a libjxl >=0.12 djxl.\n{proc.stderr}"
+                f"(pip install 'jxl-saliency[jxl]') or a libjxl >=0.13 djxl.\n{proc.stderr}"
             )
         return np.asarray(Image.open(out).convert("RGB"), dtype=np.uint8)

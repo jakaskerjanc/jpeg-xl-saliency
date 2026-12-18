@@ -20,7 +20,7 @@ def test_bytes_until_sharp_missing_binary_raises_runtime_error():
     with pytest.raises(RuntimeError, match="djxl"):
         bench.bytes_until_sharp(b"x", (0, 0, 1, 1), djxl="definitely_not_a_real_binary_xyz")
 
-@pytest.mark.skipif(shutil.which("djxl") is None, reason="needs libjxl >=0.12 djxl")
+@pytest.mark.skipif(shutil.which("djxl") is None, reason="needs libjxl >=0.13 djxl")
 def test_reorder_reaches_sharp_no_later_than_original(tmp_path):
     import numpy as np
     from jxl_saliency.orchestrator import reorder_by_saliency, Status
