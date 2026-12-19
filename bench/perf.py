@@ -201,7 +201,7 @@ def environment(device: str, ort_mod, threads: int | None = None) -> dict:
         "torch": None,
         "torch_threads": None,
         "device": device,
-        "cjxl": cu.cjxl_version(),
+        "cjxl": _tool_version("cjxl"),  # None when not installed
         "djxl": _tool_version(os.environ.get("DJXL", "djxl")),
         "decoder": _decoder(),
         "power_profile": _sh("powerprofilesctl", "get"),
