@@ -43,15 +43,18 @@ import corpus_util as cu  # noqa: E402
 from jxl_saliency.batch import reorder_files  # noqa: E402
 from jxl_saliency.orchestrator import STAGES  # noqa: E402
 
-# Pass 1 is a warm-up (first torch call, cold caches): kept in the JSON and
+# Pass 1 is a warm-up (first model call, cold caches): kept in the JSON and
 # shown as the "cold folder run", but left out of medians and spreads. So
 # deepgaze measures 4 passes by default, fake 9.
 DEFAULT_PASSES = {"deepgaze": 5, "fake": 10}
 WARMUP_PASSES = 1
 CORPUS_MODE = "lossy"
 FLAG_PCT = 5.0
-ENV_FIELDS = ("cpu_model", "cpu_count", "torch_threads", "device", "power_profile",
-              "on_ac", "python", "torch", "decoder", "djxl", "cjxl")
+# "torch"/"torch_threads" are kept so runs from before the switch to
+# onnxruntime still compare (and are flagged as a different runtime).
+ENV_FIELDS = ("cpu_model", "cpu_count", "threads", "device", "power_profile",
+              "on_ac", "python", "onnxruntime", "torch", "torch_threads",
+              "decoder", "djxl", "cjxl")
 SETTINGS_FIELDS = ("model", "images", "corpus_mode", "warmup_passes")
 THROTTLE_WARN_PCT = 1.0   # warn when A and B differ by more than this many points
 
@@ -183,7 +186,7 @@ class PeakTemp:
         self._sample()
 
 
-def environment(device: str, torch_mod) -> dict:
+def environment(device: str, ort_mod, threads: int | None = None) -> dict:
     import numpy
     dirty = _sh("git", "status", "--porcelain", "--untracked-files=no")
     return {
@@ -193,10 +196,12 @@ def environment(device: str, torch_mod) -> dict:
         "cpu_count": os.cpu_count(),
         "python": platform.python_version(),
         "numpy": numpy.__version__,
-        "torch": getattr(torch_mod, "__version__", None),
-        "torch_threads": torch_mod.get_num_threads() if torch_mod else None,
+        "onnxruntime": getattr(ort_mod, "__version__", None),
+        "threads": threads if ort_mod else None,  # None: onnxruntime's default
+        "torch": None,
+        "torch_threads": None,
         "device": device,
-        "cjxl": cu.cjxl_version(),
+        "cjxl": _tool_version("cjxl"),  # None when not installed
         "djxl": _tool_version(os.environ.get("DJXL", "djxl")),
         "decoder": _decoder(),
         "power_profile": _sh("powerprofilesctl", "get"),
@@ -207,14 +212,12 @@ def environment(device: str, torch_mod) -> dict:
 # ------------------------------------------------------------------------ run
 
 def _make_model(model: str, device: str, threads: int | None):
-    """Return (model, torch module or None)."""
+    """Return (model, onnxruntime module or None)."""
     if model == "fake":
         return cu.GaussianFakeModel(), None
-    import torch
-    if threads:
-        torch.set_num_threads(threads)
+    import onnxruntime
     from jxl_saliency.models.deepgaze import DeepGazeIIE
-    return DeepGazeIIE(device=device), torch
+    return DeepGazeIIE(device=device, threads=threads), onnxruntime
 
 
 def _default_out(model: str) -> Path:
@@ -242,7 +245,7 @@ def run(model: str, passes: int | None = None, device: str = "cpu", threads: int
             paths.append(p)
 
         t0 = time.perf_counter()
-        m, torch_mod = _make_model(model, device, threads)
+        m, ort_mod = _make_model(model, device, threads)
         if model == "fake":
             # Warm the shape-memoised heatmaps from manifest dimensions (no
             # decoding). load_rgb returns the displayed image, so EXIF
@@ -281,7 +284,7 @@ def run(model: str, passes: int | None = None, device: str = "cpu", threads: int
     result = {
         "schema": 1,
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "env": environment(device, torch_mod),
+        "env": environment(device, ort_mod, threads),
         "settings": {"model": model, "passes": passes, "seed": seed,
                      "corpus_mode": CORPUS_MODE, "min_benefit": 0.0,
                      "warmup_passes": WARMUP_PASSES, "cooldown_c": cooldown,
@@ -291,7 +294,7 @@ def run(model: str, passes: int | None = None, device: str = "cpu", threads: int
     }
     out = Path(out) if out else _default_out(model)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=1) + "\n")
+    out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(summary(result))
     print(f"\nwrote {out}")
     return out
@@ -382,7 +385,7 @@ def summary(result: dict) -> str:
 def compare(a: Path, b: Path) -> str:
     """Report per-metric medians of A (before) and B (after). A change is
     flagged only if it exceeds both runs' spread (IQR across passes) and 5 %."""
-    ra, rb = json.loads(Path(a).read_text()), json.loads(Path(b).read_text())
+    ra, rb = json.loads(Path(a).read_text(encoding="utf-8")), json.loads(Path(b).read_text(encoding="utf-8"))
     diffs = [f"{k} ({ra['env'].get(k)} vs {rb['env'].get(k)})"
              for k in ENV_FIELDS if ra["env"].get(k) != rb["env"].get(k)]
     diffs += [f"{k} ({ra['settings'].get(k)} vs {rb['settings'].get(k)})"
@@ -432,7 +435,7 @@ def main(argv=None) -> int:
     r.add_argument("--model", choices=["deepgaze", "fake"], required=True)
     r.add_argument("--passes", type=int, help="default: 5 deepgaze, 10 fake (pass 1 is warm-up)")
     r.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
-    r.add_argument("--threads", type=int, help="torch.set_num_threads (deepgaze)")
+    r.add_argument("--threads", type=int, help="onnxruntime intra-op threads (deepgaze; default: all cores)")
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("--out", type=Path)
     r.add_argument("--cooldown", type=float, metavar="C",
