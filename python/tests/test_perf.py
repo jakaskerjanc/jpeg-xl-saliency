@@ -73,8 +73,8 @@ def test_fake_heatmaps_built_only_at_startup(perf, tmp_path, monkeypatch):
 
 # ---- compare ------------------------------------------------------------------
 
-ENV = {"cpu_model": "X", "cpu_count": 8, "torch_threads": 4, "device": "cpu",
-       "power_profile": "performance", "on_ac": True, "python": "3.13.0", "torch": "2.16"}
+ENV = {"cpu_model": "X", "cpu_count": 8, "threads": 4, "device": "cpu",
+       "power_profile": "performance", "on_ac": True, "python": "3.13.0", "onnxruntime": "1.32.0"}
 
 
 def _result(tmp_path, name, totals, env=None, reorder=0.001):

@@ -20,26 +20,21 @@ classifiers = [
     "Programming Language :: Rust",
     "Topic :: Multimedia :: Graphics :: Graphics Conversion",
 ]
-# Python 3.9/3.10 are EOL. Floors stay loose (oldest releases with 3.11 wheels)
-# so pip picks the newest numpy/Pillow/torch the interpreter supports.
-requires-python = ">=3.11"
+# Python 3.9/3.10 are EOL. The upper bound is where onnxruntime and
+# pillow-jxl-plugin stop shipping wheels (neither has one for 3.15 yet); with
+# it, `uvx jxl-saliency` picks a Python that installs without a compiler
+# instead of failing on a newer default interpreter. Raise it when they do.
+requires-python = ">=3.11,<3.15"
 # pillow-jxl-plugin decodes .jxl pixels in-process (~9x faster than a djxl
-# subprocess). It ships wheels for CPython 3.11-3.14 on Linux, macOS and Windows;
-# on newer interpreters pip builds it from source (needs Rust, CMake and a C++
-# compiler).
-dependencies = ["numpy>=1.24", "pillow>=10", "pillow-jxl-plugin>=1.3.8"]
-
-[project.optional-dependencies]
-# deepgaze-pytorch is not on PyPI; pinned to a main commit (post-v1.2.0 model
-# loading bugfix + DeepGaze MSDB support) for reproducible installs.
-# Since v1.2.0 `import deepgaze_pytorch` eagerly imports its MSDB model, which
-# needs OpenAI CLIP and einops -- neither is declared by deepgaze-pytorch, so we
-# declare them here (CLIP is not on PyPI; pinned to a commit).
-deepgaze = [
-    "torch>=2.1",
-    "deepgaze-pytorch @ git+https://github.com/matthias-k/DeepGaze.git@c7db17e2d1d7ea6468ffdee2cfaddf141095dcff",
-    "clip @ git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6",
-    "einops",
+# subprocess). onnxruntime runs DeepGaze IIE (models/deepgaze.py); its weights
+# are downloaded from DeepGaze's own release on first use (models/weights.py).
+# Intel Macs: onnxruntime 1.23 is the last release with x86_64 macOS wheels
+# (Python <= 3.13), which the loose floor lets the resolver pick.
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10",
+    "pillow-jxl-plugin>=1.3.8",
+    "onnxruntime>=1.20",
 ]
 
 [project.urls]
@@ -49,15 +44,30 @@ Issues = "https://github.com/jakaskerjanc/jpeg-xl-saliency/issues"
 [project.scripts]
 jxl-saliency = "jxl_saliency.cli:main"
 
-# Tools for working on the repo. `uv sync` installs this group by default.
+# Tools for working on the repo. `uv sync` installs the dev group only.
 [dependency-groups]
-# torchvision comes in through deepgaze-pytorch; it is listed here only so the
-# CPU index below applies to it as well (uv sources only cover direct deps).
-dev = ["maturin>=1.16,<2", "pytest", "torchvision"]
+dev = ["maturin>=1.16,<2", "pytest"]
+# The original PyTorch DeepGaze IIE, for tools/export_deepgaze_onnx.py (which
+# writes the shipped ONNX graph) and for comparing against it:
+# `uv sync --group deepgaze-torch`. deepgaze-pytorch is not on PyPI; pinned to a main
+# commit (post-v1.2.0 model loading bugfix). Since v1.2.0 `import
+# deepgaze_pytorch` eagerly imports its MSDB model, which needs OpenAI CLIP and
+# einops -- neither declared by deepgaze-pytorch, so they are listed here (CLIP
+# is not on PyPI; pinned to a commit). Dependency groups are not part of the
+# published package metadata, so these git URLs never reach PyPI.
+deepgaze-torch = [
+    "torch>=2.1",
+    "torchvision",
+    "deepgaze-pytorch @ git+https://github.com/matthias-k/DeepGaze.git@c7db17e2d1d7ea6468ffdee2cfaddf141095dcff",
+    "clip @ git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6",
+    "einops",
+    "onnx",
+]
 
-# Development environment, pinned in uv.lock: `uv sync --all-extras` gives every
+# Development environment, pinned in uv.lock: `uv sync` gives every
 # contributor the same versions. pip installs ignore this section and uv.lock.
 [tool.uv]
+default-groups = ["dev"]
 # Rebuild the Rust extension on `uv sync` when its sources change.
 cache-keys = [
     { file = "pyproject.toml" },
@@ -66,7 +76,7 @@ cache-keys = [
     { file = "src/**/*.rs" },
 ]
 
-# CPU-only torch for development and benchmarks (no CUDA download).
+# CPU-only torch for the deepgaze-torch group (no CUDA download).
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
 torchvision = { index = "pytorch-cpu" }
@@ -82,5 +92,8 @@ module-name = "jxl_saliency._reorder"
 
 [tool.pytest.ini_options]
 testpaths = ["python/tests"]
-markers = ["corpus: real-world corpus end-to-end (slow; run with -m corpus)"]
-addopts = "-m 'not corpus'"
+markers = [
+    "corpus: real-world corpus end-to-end (slow; run with -m corpus)",
+    "model: runs the real DeepGaze model (downloads ~420 MB once; run with -m model)",
+]
+addopts = "-m 'not corpus and not model'"
