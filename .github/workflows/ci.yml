@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      # Builds the Rust extension into .venv. The default dependency groups
+      # leave out torch/DeepGaze; tests that need them skip.
+      - name: Sync environment
+        run: uv sync --locked
+
+      - name: Python tests
+        run: uv run --no-sync python -m pytest
+
+      - name: Rust tests
+        run: |
+          py="$(uv run --no-sync python -c 'import sys; print(sys.executable)')"
+          base="$(uv run --no-sync python -c 'import sys; print(sys.base_prefix)')"
+          export PYO3_PYTHON="$py"
+          # Windows: the test binaries load python3.dll from the base install.
+          export PATH="$base:$PATH"
+          cargo test --features testutil
+
+  # The real DeepGaze model through onnxruntime. The first run downloads
+  # DeepGaze's checkpoint (~420 MB) and builds the model; the cache keeps the
+  # built model until the shipped graph/layout change.
+  model:
+    runs-on: ubuntu-latest
+    env:
+      JXL_SALIENCY_CACHE: ${{ github.workspace }}/.model-cache
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/cache@v4
+        with:
+          path: .model-cache
+          key: deepgaze-${{ hashFiles('python/jxl_saliency/models/deepgaze2e.layout.json') }}
+      - run: uv sync --locked
+      - run: uv run --no-sync python -m pytest -m model
