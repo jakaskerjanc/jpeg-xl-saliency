@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag like v0.2.0 to build wheels for every platform, smoke-test them,
-# attach them to a GitHub Release and publish them to PyPI.
+# Push a tag like v0.2.0 to build wheels for every platform, smoke-test them
+# and attach them to a GitHub Release. (Not published to PyPI.)
 # workflow_dispatch builds and tests the wheels without releasing.
 on:
   push:
@@ -106,10 +106,8 @@ jobs:
     needs: [wheels, sdist, smoke]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    environment: pypi
     permissions:
       contents: write   # create the GitHub Release
-      id-token: write   # PyPI trusted publishing
     steps:
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with:
@@ -119,5 +117,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

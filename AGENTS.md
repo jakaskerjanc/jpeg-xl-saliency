@@ -2,21 +2,26 @@
 
 ## Using jxl-saliency on a folder of images
 
-You do not need to clone or build this repository to use the tool. With
+You do not need to clone or build this repository to use the tool. It is
+not on PyPI: install from a GitHub release's wheels. With
 [uv](https://docs.astral.sh/uv/) installed:
 
 ```bash
-uvx jxl-saliency IN_FOLDER OUT_FOLDER --json
+uvx --find-links https://github.com/jakaskerjanc/jpeg-xl-saliency/releases/expanded_assets/v0.1.0 jxl-saliency IN_FOLDER OUT_FOLDER --json
 ```
 
-If `jxl-saliency` is not on PyPI yet (uvx reports no such package), use the
-GitHub source instead; this compiles the Rust core and needs `cargo`:
+Use the newest tag from
+https://github.com/jakaskerjanc/jpeg-xl-saliency/releases in place of
+`v0.1.0` (`gh release list -R jakaskerjanc/jpeg-xl-saliency`). If there is no
+release yet, build from source instead; this compiles the Rust core and needs
+`cargo`:
 
 ```bash
 uvx --from git+https://github.com/jakaskerjanc/jpeg-xl-saliency jxl-saliency IN_FOLDER OUT_FOLDER --json
 ```
 
-No uv? `pip install jxl-saliency` (Python 3.11–3.14), then run `jxl-saliency`.
+No uv? `pip install --find-links <same URL> jxl-saliency` (Python 3.11–3.14),
+then run `jxl-saliency`.
 
 What to expect:
 

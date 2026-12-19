@@ -9,24 +9,29 @@ rewrites the file's table of contents (TOC) so those groups load first,
 without changing a single decoded pixel.
 
 ```bash
-uvx jxl-saliency photos/ photos-reordered/
+uvx --find-links https://github.com/jakaskerjanc/jpeg-xl-saliency/releases/expanded_assets/v0.1.0 jxl-saliency photos/ photos-reordered/
 ```
 
 ## Install
 
+Releases are published on GitHub, not PyPI. Each
+[release](https://github.com/jakaskerjanc/jpeg-xl-saliency/releases) has
+prebuilt wheels for Linux, macOS and Windows on x86_64 and arm64, CPython
+3.11–3.14; no Rust toolchain, libjxl or PyTorch needed. Point uv or pip at the
+release's assets (replace `v0.1.0` with the release you want):
+
 ```bash
-uvx jxl-saliency IN OUT          # run it without installing (needs uv)
-uv tool install jxl-saliency     # or install the jxl-saliency command
-pip install jxl-saliency         # or into the current environment
+REL=https://github.com/jakaskerjanc/jpeg-xl-saliency/releases/expanded_assets/v0.1.0
+uvx --find-links $REL jxl-saliency IN OUT          # run it without installing (needs uv)
+uv tool install --find-links $REL jxl-saliency     # or install the jxl-saliency command
+pip install --find-links $REL jxl-saliency         # or into the current environment
 ```
 
-Prebuilt for Linux, macOS and Windows on x86_64 and arm64, CPython
-3.11–3.14; no Rust toolchain, libjxl or PyTorch needed. On Intel Macs use
-Python 3.13 or older (`uvx --python 3.13 jxl-saliency ...`): onnxruntime has no
-newer Intel-Mac builds.
+On Intel Macs use Python 3.13 or older (add `--python 3.13` to the uv
+commands): onnxruntime has no newer Intel-Mac builds.
 
-Until the first release is on PyPI, run it from GitHub instead (this compiles
-the Rust core, so it needs a [Rust toolchain](https://rustup.rs)):
+Without a release, run it straight from the repository (this compiles the
+Rust core, so it needs a [Rust toolchain](https://rustup.rs)):
 
 ```bash
 uvx --from git+https://github.com/jakaskerjanc/jpeg-xl-saliency jxl-saliency IN OUT
@@ -258,14 +263,10 @@ checkpoint fixture for the torch-free reader's tests.
 
 `.github/workflows/release.yml` then builds wheels for Linux, macOS and
 Windows (x86_64 and arm64) and an sdist, installs each wheel with
-`uv tool install` on its OS and runs the CLI with the real model, creates the
-GitHub Release with the wheels attached, and publishes to PyPI. Run the
+`uv tool install` on its OS and runs the CLI with the real model, and creates
+the GitHub Release with the wheels attached. Run the
 workflow by hand (Actions → Release → Run workflow) to build and test the
 wheels without releasing.
-
-PyPI publishing uses trusted publishing, which needs a one-time setup on PyPI:
-add a pending publisher for project `jxl-saliency`, owner `jakaskerjanc`,
-repository `jpeg-xl-saliency`, workflow `release.yml`, environment `pypi`.
 
 ## Benchmarking
 
