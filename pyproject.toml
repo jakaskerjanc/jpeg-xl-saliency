@@ -5,6 +5,21 @@ build-backend = "maturin"
 [project]
 name = "jxl-saliency"
 version = "0.1.0"
+description = "Losslessly reorder a JPEG XL file's progressive groups so the salient parts load first"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Jaka" }]
+keywords = ["jpeg-xl", "jxl", "saliency", "progressive", "image"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Multimedia :: Graphics :: Graphics Conversion",
+]
 # Python 3.9/3.10 are EOL. Floors stay loose (oldest releases with 3.11 wheels)
 # so pip picks the newest numpy/Pillow/torch the interpreter supports.
 requires-python = ">=3.11"
@@ -26,6 +41,10 @@ deepgaze = [
     "clip @ git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6",
     "einops",
 ]
+
+[project.urls]
+Homepage = "https://github.com/jakaskerjanc/jpeg-xl-saliency"
+Issues = "https://github.com/jakaskerjanc/jpeg-xl-saliency/issues"
 
 [project.scripts]
 jxl-saliency = "jxl_saliency.cli:main"
