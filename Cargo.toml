@@ -13,7 +13,10 @@ name = "jxl_saliency_reorder"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-pyo3 = { version = "0.30", features = ["extension-module"] }
+# One abi3 wheel per platform covers CPython 3.11+. No "extension-module"
+# feature: maturin sets PYO3_BUILD_EXTENSION_MODULE when it builds the wheel,
+# and without the feature `cargo test` links libpython on every OS.
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
 jxl-oxide = { version = "0.12.6", optional = true }
 # Second, independent test-only decoder: jxl-rs, the decoder Chrome and
 # Firefox ship. Our TOC encoder must be read correctly by the browsers, not
