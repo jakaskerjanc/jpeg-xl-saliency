@@ -48,7 +48,7 @@ class CorpusImage:
 
 
 def load_manifest() -> list[CorpusImage]:
-    entries = json.loads((CORPUS_DIR / "manifest.json").read_text())["images"]
+    entries = json.loads((CORPUS_DIR / "manifest.json").read_text(encoding="utf-8"))["images"]
     return [CorpusImage(CORPUS_DIR / e["file"], e["width"], e["height"], e["sha256"],
                         e["slot"], e.get("exif_orientation", 1)) for e in entries]
 

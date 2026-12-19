@@ -76,7 +76,7 @@ def default_cache_dir() -> Path:
 
 
 def load_layout() -> dict:
-    return json.loads(resources.files(__package__).joinpath(LAYOUT_NAME).read_text())
+    return json.loads(resources.files(__package__).joinpath(LAYOUT_NAME).read_text(encoding="utf-8"))
 
 
 def model_dir(cache_dir: Path, layout: dict | None = None) -> Path:

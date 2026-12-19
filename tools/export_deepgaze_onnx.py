@@ -205,7 +205,7 @@ def export(out_dir: Path, checkpoint: Path) -> None:
         "graph_sha256": W.sha256_file(graph_path),
         "tensors": tensors,
     }
-    (out_dir / W.LAYOUT_NAME).write_text(json.dumps(layout, indent=1) + "\n")
+    (out_dir / W.LAYOUT_NAME).write_text(json.dumps(layout, indent=1) + "\n", encoding="utf-8")
     print(f"wrote {graph_path} ({graph_path.stat().st_size / 1e6:.1f} MB, "
           f"{len(tensors)} external tensors, {offset / 1e6:.0f} MB of weights)")
 

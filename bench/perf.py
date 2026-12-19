@@ -294,7 +294,7 @@ def run(model: str, passes: int | None = None, device: str = "cpu", threads: int
     }
     out = Path(out) if out else _default_out(model)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=1) + "\n")
+    out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(summary(result))
     print(f"\nwrote {out}")
     return out
@@ -385,7 +385,7 @@ def summary(result: dict) -> str:
 def compare(a: Path, b: Path) -> str:
     """Report per-metric medians of A (before) and B (after). A change is
     flagged only if it exceeds both runs' spread (IQR across passes) and 5 %."""
-    ra, rb = json.loads(Path(a).read_text()), json.loads(Path(b).read_text())
+    ra, rb = json.loads(Path(a).read_text(encoding="utf-8")), json.loads(Path(b).read_text(encoding="utf-8"))
     diffs = [f"{k} ({ra['env'].get(k)} vs {rb['env'].get(k)})"
              for k in ENV_FIELDS if ra["env"].get(k) != rb["env"].get(k)]
     diffs += [f"{k} ({ra['settings'].get(k)} vs {rb['settings'].get(k)})"

@@ -30,7 +30,7 @@ def test_run_fake_smoke(perf, tmp_path):
     out = perf.run("fake", passes=2, device="cpu", threads=None, seed=0,
                    out=tmp_path / "r.json", images=small)
     assert out == tmp_path / "r.json"
-    r = json.loads(out.read_text())
+    r = json.loads(out.read_text(encoding="utf-8"))
     assert r["schema"] == 1
     assert r["settings"]["model"] == "fake" and r["settings"]["passes"] == 2
     assert r["settings"]["min_benefit"] == 0.0
@@ -85,7 +85,7 @@ def _result(tmp_path, name, totals, env=None, reorder=0.001):
                                 "stages": {"decode_pixels": t * 0.9, "reorder": reorder}}]}
                     for i, t in enumerate(totals)]}
     p = tmp_path / name
-    p.write_text(json.dumps(r))
+    p.write_text(json.dumps(r), encoding="utf-8")
     return p
 
 
@@ -174,9 +174,9 @@ def test_compare_warns_on_decoder_diff(perf, tmp_path):
 
 
 def _edit(path, fn):
-    r = json.loads(path.read_text())
+    r = json.loads(path.read_text(encoding="utf-8"))
     fn(r)
-    path.write_text(json.dumps(r))
+    path.write_text(json.dumps(r), encoding="utf-8")
     return path
 
 
@@ -280,7 +280,7 @@ def test_run_records_thermal_and_cooldown(perf, tmp_path, monkeypatch):
     small = min((i for i in cu.load_manifest() if cu.expected_reorderable(i, "lossy")),
                 key=lambda i: i.width * i.height)
     out = perf.run("fake", passes=2, out=tmp_path / "r.json", images=[small], cooldown=60.0)
-    r = json.loads(out.read_text())
+    r = json.loads(out.read_text(encoding="utf-8"))
     assert r["settings"]["cooldown_c"] == 60.0
     for p in r["passes"]:
         assert p["throttled_ms"] == 100

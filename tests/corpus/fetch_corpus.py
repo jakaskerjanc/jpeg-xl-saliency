@@ -143,8 +143,8 @@ def main(argv=None) -> int:
                     help="re-download and compare against manifest.json; write nothing")
     args = ap.parse_args(argv)
 
-    selection = json.loads(SELECTION.read_text())
-    old = {e["file"]: e for e in json.loads(MANIFEST.read_text())["images"]} if args.verify else {}
+    selection = json.loads(SELECTION.read_text(encoding="utf-8"))
+    old = {e["file"]: e for e in json.loads(MANIFEST.read_text(encoding="utf-8"))["images"]} if args.verify else {}
     entries, mismatches = [], 0
     for i, sel in enumerate(selection, 1):
         name, data, entry = build_one(i, sel)
@@ -165,7 +165,7 @@ def main(argv=None) -> int:
     for stale in HERE.glob("[0-9][0-9]-*.jpg"):
         if stale.name not in keep:
             stale.unlink()
-    MANIFEST.write_text(json.dumps({"images": entries}, indent=2, ensure_ascii=False) + "\n")
+    MANIFEST.write_text(json.dumps({"images": entries}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {len(entries)} images, {sum(e['bytes'] for e in entries) / 1e6:.1f} MB")
     return 0
 

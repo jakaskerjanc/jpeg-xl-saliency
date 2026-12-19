@@ -24,7 +24,7 @@ LICENSE_RE = re.compile(r"^(CC0|Public domain|CC BY( \d\.\d)?|CC BY-SA \d\.\d)$"
 
 @pytest.fixture(scope="module")
 def images():
-    return json.loads(MANIFEST.read_text())["images"]
+    return json.loads(MANIFEST.read_text(encoding="utf-8"))["images"]
 
 
 def test_manifest_integrity(images):
