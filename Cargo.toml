@@ -1,6 +1,6 @@
 [package]
 name = "jxl_saliency_reorder"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2021"
 description = "Lossless JPEG XL TOC reordering: change the order a file's 256px groups load in, without changing any pixel"
 license = "MIT"
