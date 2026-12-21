@@ -66,8 +66,7 @@ jobs:
           - { os: ubuntu-latest }
           - { os: ubuntu-24.04-arm }
           - { os: macos-latest }
-          # onnxruntime's last Intel-Mac wheels (1.23) stop at Python 3.13.
-          - { os: macos-15-intel, python: "3.13" }
+          - { os: macos-15-intel }
           - { os: windows-latest }
           - { os: windows-11-arm }
     runs-on: ${{ matrix.os }}
@@ -91,7 +90,10 @@ jobs:
       - name: Install from the built wheels
         run: |
           version="$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)"
-          uv tool install "jxl-saliency==$version" --find-links dist ${{ matrix.python && format('--python {0}', matrix.python) || '' }}
+          # Pinned: without --python, uv takes the runner's newest interpreter
+          # (3.15 on macos-latest), which onnxruntime has no wheels for yet.
+          # 3.13 is also where onnxruntime's last Intel-Mac wheels (1.23) stop.
+          uv tool install "jxl-saliency==$version" --find-links dist --python 3.13
       - name: Run the CLI
         run: |
           jxl-saliency --help
